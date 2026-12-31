@@ -8,9 +8,10 @@ export type DateFieldProps = {
   label: string;
   value: Date;
   onChange: (date: Date) => void;
+  height?: number;
 };
 
-export function DateField({ label, value, onChange }: DateFieldProps) {
+export function DateField({ label, value, onChange, height = layout.touchTarget }: DateFieldProps) {
   return (
     <View style={styles.wrap}>
       {createElement('input', {
@@ -21,7 +22,7 @@ export function DateField({ label, value, onChange }: DateFieldProps) {
           const next = e?.target?.value;
           if (next) onChange(new Date(next + 'T00:00:00'));
         },
-        style: webInputStyle,
+        style: { ...webInputStyle, minHeight: height },
       })}
     </View>
   );
@@ -31,7 +32,6 @@ const webInputStyle: CSSProperties = {
   width: '100%',
   minWidth: 0,
   padding: `0 ${spacing.sm}px`,
-  minHeight: layout.touchTarget,
   borderRadius: radius.control,
   border: `1px solid ${colors.inputLine}`,
   fontSize: typography.input.fontSize,

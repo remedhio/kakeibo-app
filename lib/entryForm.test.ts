@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { parseAmountInput, validateEntryForm } from './entryForm';
+import { isDraftChanged, parseAmountInput, toEntryDraft, toEntryFields, validateEntryForm } from './entryForm';
 
 const valid = {
   amount: '1200',
@@ -36,5 +36,37 @@ describe('validateEntryForm', () => {
 describe('parseAmountInput', () => {
   it('keeps only the yen digits, including full-width ones', () => {
     assert.deepEqual(['1,200', '１２００', '¥0500', 'abc', '1,200.53'].map(parseAmountInput), ['1200', '1200', '500', '', '1200']);
+  });
+});
+
+describe('entry drafts', () => {
+  const entry = {
+    id: 'e1',
+    type: 'expense' as const,
+    amount: 12480,
+    happened_on: '2026-12-30',
+    category_id: 'food',
+    note: null,
+  };
+  const draft = toEntryDraft(entry, 'food');
+
+  it('is unchanged until a field differs', () => {
+    assert.equal(isDraftChanged(draft, { ...draft }), false);
+    assert.equal(isDraftChanged(draft, { ...draft, note: '  ' }), false);
+    assert.equal(isDraftChanged(draft, { ...draft, amount: '' }), true);
+    assert.equal(isDraftChanged(draft, { ...draft, happenedOn: '2026-12-29' }), true);
+    assert.equal(isDraftChanged(draft, { ...draft, categoryId: 'pay', type: 'income' }), true);
+    assert.equal(isDraftChanged(draft, { ...draft, note: 'おせち' }), true);
+  });
+
+  it('converts back to the stored fields', () => {
+    assert.deepEqual(toEntryFields({ ...draft, amount: '500', note: ' メモ ' }), {
+      type: 'expense',
+      amount: 500,
+      happened_on: '2026-12-30',
+      category_id: 'food',
+      note: 'メモ',
+    });
+    assert.equal(toEntryFields(draft).note, null);
   });
 });

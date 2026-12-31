@@ -17,9 +17,10 @@ export type DateFieldProps = {
   label: string;
   value: Date;
   onChange: (date: Date) => void;
+  height?: number;
 };
 
-export function DateField({ label, value, onChange }: DateFieldProps) {
+export function DateField({ label, value, onChange, height = layout.touchTarget }: DateFieldProps) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value);
 
@@ -46,7 +47,7 @@ export function DateField({ label, value, onChange }: DateFieldProps) {
     <View style={styles.wrap}>
       <Pressable
         onPress={openPicker}
-        style={styles.field}
+        style={[styles.field, { minHeight: height }]}
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${formatDay(toISODate(value))}`}>
         <Text style={styles.fieldText}>{formatDay(toISODate(value))}</Text>
@@ -78,8 +79,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.control,
     backgroundColor: colors.surface,
     paddingHorizontal: spacing.base,
-    paddingVertical: spacing.sm,
-    minHeight: layout.touchTarget,
     justifyContent: 'center',
   },
   fieldText: {

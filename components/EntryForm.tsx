@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode, type RefObject } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import {
@@ -19,7 +19,7 @@ import { colors, layout, numeric, radius, spacing, typography } from '@/constant
 import type { EntryType } from '@/lib/api/types';
 import { collapseCategoriesForDisplay } from '@/lib/categories';
 import { parseAmountInput, validateEntryForm } from '@/lib/entryForm';
-import { addMonths, formatMonth, generateMonthlyDates, sortParentCategories, toISODate } from '@/lib/format';
+import { addMonths, formatCurrency, formatDay, formatMonth, generateMonthlyDates, sortParentCategories, toISODate } from '@/lib/format';
 import { byOrder } from '@/lib/summary';
 
 export type FormCategory = {
@@ -52,11 +52,21 @@ type Props = {
   /** 保存・更新に失敗した理由。入力ミスはこのフォームが自分で出す */
   submitError?: string | null;
   successMessage?: string | null;
+  /** 完了のお知らせの横に「取り消す」を出す */
+  onUndo?: () => void;
+  undoing?: boolean;
+  /** 今の入力内容。画面側が、あとから読むために渡す */
+  valuesRef?: RefObject<EntryFormValues | null>;
+  /** この日付で続けて保存した件数と合計。今日以外の日付のときに出す */
+  series?: { count: number; total: number };
+  /** 別の日付に変えたとき */
+  onDateChange?: () => void;
   /** 固定費を「毎月くり返す」で登録できるようにする */
   allowRepeat?: boolean;
   onSubmit: (values: EntryFormValues) => void;
   onClose?: () => void;
   onDelete?: () => void;
+  onOpenTrend?: (categoryId: string, values: EntryFormValues) => void;
   /** フォームの上に出すお知らせ */
   children?: ReactNode;
 };
@@ -76,10 +86,16 @@ export function EntryForm({
   loading,
   submitError,
   successMessage,
+  onUndo,
+  undoing,
+  valuesRef,
+  series,
+  onDateChange,
   allowRepeat,
   onSubmit,
   onClose,
   onDelete,
+  onOpenTrend,
   children,
 }: Props) {
   const [type, setType] = useState<EntryType>(initial?.type ?? 'expense');
@@ -136,6 +152,9 @@ export function EntryForm({
     startDate,
     endDate,
   };
+  useEffect(() => {
+    if (valuesRef) valuesRef.current = values;
+  });
   const inputError = validateEntryForm(values);
   const shownError = attempted ? inputError : null;
   const errorMessage = shownError?.message ?? submitError;
@@ -148,6 +167,10 @@ export function EntryForm({
   const today = new Date();
   const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
   const isDay = (day: Date) => toISODate(day) === toISODate(selectedDate);
+  const changeDate = (next: Date) => {
+    if (!isDay(next)) onDateChange?.();
+    setSelectedDate(next);
+  };
 
   return (
     <Screen
@@ -165,15 +188,25 @@ export function EntryForm({
       }
       footer={
         <>
-          <Notice
-            tone={errorMessage ? 'error' : 'success'}
-            message={errorMessage ?? successMessage}
-            style={{ textAlign: 'center' }}
-          />
+          <Notice message={errorMessage} style={{ textAlign: 'center' }} />
+          {/* 入力ミスを出している間も、取り消しはできるようにする */}
+          {successMessage && (onUndo || !errorMessage) ? (
+            <View style={styles.saved}>
+              <Notice tone="success" message={successMessage} style={{ flexShrink: 1 }} />
+              {onUndo ? (
+                <Tap label="取り消す" onPress={onUndo} disabled={undoing || loading} style={styles.undo}>
+                  <AppText variant="label" strong style={styles.undoText}>
+                    取り消す
+                  </AppText>
+                </Tap>
+              ) : null}
+            </View>
+          ) : null}
           <Button
             title={isFixedExpense && repeatCount > 1 ? `${repeatCount}件を${submitLabel}` : submitLabel}
             onPress={handleSubmit}
             loading={loading}
+            disabled={undoing}
           />
         </>
       }>
@@ -216,11 +249,24 @@ export function EntryForm({
           <AppText variant="label" style={styles.rowLabel}>
             日付
           </AppText>
-          <Chip label="今日" selected={isDay(today)} onPress={() => setSelectedDate(today)} />
-          <Chip label="昨日" selected={isDay(yesterday)} onPress={() => setSelectedDate(yesterday)} />
-          <DateField label="日付" value={selectedDate} onChange={setSelectedDate} />
+          <Chip label="今日" selected={isDay(today)} onPress={() => changeDate(today)} />
+          <Chip label="昨日" selected={isDay(yesterday)} onPress={() => changeDate(yesterday)} />
+          <DateField label="日付" value={selectedDate} onChange={changeDate} />
         </View>
       )}
+
+      {series && !isFixedExpense && !isDay(today) ? (
+        <View aria-live="polite" style={styles.series}>
+          <AppText variant="label" style={styles.seriesText}>
+            {formatDay(toISODate(selectedDate))}のまま続けて入力
+          </AppText>
+          {series.count > 0 ? (
+            <AppText color="body" style={styles.seriesText}>
+              {series.count}件 {formatCurrency(series.total)} 保存
+            </AppText>
+          ) : null}
+        </View>
+      ) : null}
 
       <View style={{ gap: spacing.xs }}>
         <View style={styles.categoryHeader}>
@@ -296,12 +342,25 @@ export function EntryForm({
       </View>
 
       {onDelete ? (
-        <Tap label="この記録を削除" onPress={onDelete} style={styles.delete}>
-          <Icon name="trash" size={18} color={colors.danger} />
-          <AppText variant="label" color="danger">
-            この記録を削除
-          </AppText>
-        </Tap>
+        <View style={styles.links}>
+          <Tap label="この記録を削除" onPress={onDelete} style={[styles.link, { flexShrink: 0 }]}>
+            <Icon name="trash" size={18} color={colors.danger} />
+            <AppText variant="label" color="danger">
+              この記録を削除
+            </AppText>
+          </Tap>
+          {onOpenTrend && category ? (
+            <Tap
+              label={`${category.name}の推移を見る`}
+              onPress={() => onOpenTrend(category.id, values)}
+              style={[styles.link, { flexShrink: 1, minWidth: 0, gap: 4 }]}>
+              <AppText variant="label" numberOfLines={2} style={{ flexShrink: 1 }}>
+                {category.name}の推移を見る
+              </AppText>
+              <Icon name="chevronRight" size={14} />
+            </Tap>
+          ) : null}
+        </View>
       ) : null}
     </Screen>
   );
@@ -364,8 +423,32 @@ const styles = StyleSheet.create({
   },
   repeatSelected: { backgroundColor: colors.selected },
   plan: { paddingHorizontal: 6, paddingBottom: 6 },
-  delete: {
-    alignSelf: 'flex-start',
+  series: {
+    marginTop: -4,
+    paddingVertical: 5,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.control,
+    backgroundColor: colors.selected,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    columnGap: spacing.sm,
+  },
+  seriesText: { fontSize: 13 },
+  saved: {
+    minHeight: layout.touchTarget,
+    marginTop: -spacing.xs,
+    marginBottom: -spacing.xs,
+    paddingVertical: spacing.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  undo: { minHeight: layout.touchTarget, paddingHorizontal: 4, justifyContent: 'center', flexShrink: 0 },
+  undoText: { textDecorationLine: 'underline' },
+  links: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
+  link: {
     minHeight: layout.touchTarget,
     flexDirection: 'row',
     alignItems: 'center',

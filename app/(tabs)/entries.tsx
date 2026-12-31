@@ -1,26 +1,31 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { CategoryTotals } from '@/components/entries/CategoryTotals';
+import { CategoryList, DayList } from '@/components/entries/EntryList';
+import { EntryPanel } from '@/components/entries/EntryPanel';
+import { EntryTable } from '@/components/entries/EntryTable';
 import {
   AppText,
+  DiscardDialog,
   EmptyState,
   ErrorState,
-  Group,
-  GroupBody,
-  Icon,
   LoadingState,
   MonthStepper,
+  Notice,
   Screen,
   Tap,
-  categoryLook,
-  rowDivider,
 } from '@/components/ui';
 import { colors, layout, radius, spacing } from '@/constants/theme';
+import { useEntryPanel } from '@/hooks/useEntryPanel';
+import { useIsCompact, useIsWide } from '@/hooks/useIsCompact';
 import { useMonthEntries } from '@/hooks/useMonthEntries';
 import type { EntryRow, EntryType } from '@/lib/api/types';
-import { formatCurrency, formatDay, formatSigned, parseMonthValue, sortParentCategories } from '@/lib/format';
+import { formatCurrency, parseMonthValue, sortParentCategories, toMonthValue } from '@/lib/format';
 import { UNCATEGORIZED, categoryResolver, groupByParent, netAmount, sumAmounts } from '@/lib/summary';
 import { trendParams } from '@/lib/trend';
+
+const TITLE = '収支記録';
 
 type TypeFilter = 'all' | EntryType;
 /** 親カテゴリのid。null は未分類、undefined は絞り込みなし */
@@ -32,19 +37,33 @@ export default function EntriesScreen() {
   const [parentId, setParentId] = useState<ParentFilter>();
   const [view, setView] = useState<'day' | 'category'>('day');
 
+  const { entries, categories, isLoading, isError, retry } = useMonthEntries(month);
+  const ready = !isLoading && !isError;
+
+  const resolve = categoryResolver(categories);
+
+  const wide = useIsWide();
+  const roomForPanel = !useIsCompact(layout.editPanelBreakpoint);
+  const hasPanel = Platform.OS === 'web' && roomForPanel;
+  const panel = useEntryPanel(entries, resolve);
+
+  const changeMonth = (next: Date) => {
+    if (toMonthValue(next) === toMonthValue(month)) return;
+    panel.leave(() => {
+      panel.clear();
+      setMonth(next);
+    });
+  };
+
   // ホームの「記録を見る」からは、見ていた月のまま開く
   const navigation = useNavigation<{ setParams: (params: { month?: string }) => void }>();
   const params = useLocalSearchParams<{ month?: string }>();
   useEffect(() => {
     if (!params.month) return;
-    setMonth(parseMonthValue(params.month));
+    changeMonth(parseMonthValue(params.month));
     navigation.setParams({ month: undefined });
   }, [params.month, navigation]);
 
-  const { entries, categories, isLoading, isError, retry } = useMonthEntries(month);
-  const ready = !isLoading && !isError;
-
-  const resolve = categoryResolver(categories);
   const parentGroups = type === 'all' ? [] : groupByParent(entries, categories, type);
   const visible = entries.filter(
     (e) =>
@@ -52,14 +71,14 @@ export default function EntriesScreen() {
       (parentId === undefined || (resolve(e).parent?.id ?? null) === parentId)
   );
   const categoryGroups = (['expense', 'income'] as const).flatMap((t) => groupByParent(visible, categories, t));
-  const days = [...new Set(visible.map((e) => e.happened_on))].sort().reverse();
 
   const selectType = (next: TypeFilter) => {
     setType(next);
     setParentId(undefined);
   };
   const openTrend = (categoryId: string) =>
-    router.navigate({ pathname: '/(tabs)/trend', params: trendParams(categoryId, month) });
+    panel.leave(() => router.navigate({ pathname: '/(tabs)/trend', params: trendParams(categoryId, month) }));
+  const openEdit = (entry: EntryRow) => router.navigate({ pathname: '/(tabs)/edit', params: { id: entry.id } });
 
   const segments: { value: TypeFilter; label: string; amount: number }[] = [
     { value: 'all', label: 'すべて（差額）', amount: netAmount(entries) },
@@ -77,43 +96,9 @@ export default function EntriesScreen() {
       : []),
   ];
 
-  const renderEntry = (entry: EntryRow, index: number) => {
-    const { category, parent } = resolve(entry);
-    const name = category?.name ?? UNCATEGORIZED;
-    const amount = formatSigned(entry.type === 'income' ? entry.amount : -entry.amount);
-    return (
-      <View key={entry.id} style={[styles.row, rowDivider(index)]}>
-        {category ? (
-          <Tap label={`${name}の推移を見る`} onPress={() => openTrend(category.id)} style={styles.name}>
-            <Icon name={categoryLook(parent?.name).icon} size={18} color={colors.muted} />
-            <AppText variant="body" numberOfLines={1} style={styles.link}>
-              {name}
-            </AppText>
-          </Tap>
-        ) : (
-          <View style={styles.name}>
-            <Icon name={categoryLook().icon} size={18} color={colors.muted} />
-            <AppText variant="body">{name}</AppText>
-          </View>
-        )}
-        <Tap
-          label={`${name} ${amount} を編集`}
-          onPress={() => router.navigate({ pathname: '/(tabs)/edit', params: { id: entry.id } })}
-          style={styles.amount}>
-          <AppText variant="caption" color="muted" numberOfLines={2} style={styles.note}>
-            {entry.note}
-          </AppText>
-          <AppText variant="item" color={entry.type} style={styles.amountText}>
-            {amount}
-          </AppText>
-          <Icon name="chevronRight" size={14} color={colors.muted} />
-        </Tap>
-      </View>
-    );
-  };
-
-  return (
-    <Screen title="収支記録" right={<MonthStepper value={month} onChange={setMonth} />}>
+  const stepper = <MonthStepper value={month} onChange={changeMonth} />;
+  const filters = (
+    <>
       <View style={styles.segments}>
         {segments.map((s) => {
           const selected = s.value === type;
@@ -135,9 +120,6 @@ export default function EntriesScreen() {
           );
         })}
       </View>
-
-      {isLoading ? <LoadingState /> : null}
-      {isError ? <ErrorState onRetry={retry} /> : null}
 
       {ready && type !== 'all' ? (
         <View style={styles.chips}>
@@ -161,98 +143,100 @@ export default function EntriesScreen() {
           })}
         </View>
       ) : null}
-
-      {ready ? (
-        <View style={styles.views}>
-          {([['day', '日付順'], ['category', 'カテゴリ別合計']] as const).map(([value, label]) => (
-            <Tap
-              key={value}
-              label={label}
-              selected={view === value}
-              onPress={() => setView(value)}
-              style={[styles.view, view === value && styles.selected]}>
-              <AppText variant="label">{label}</AppText>
-            </Tap>
-          ))}
-        </View>
-      ) : null}
-
+    </>
+  );
+  const status = (
+    <>
+      {isLoading ? <LoadingState /> : null}
+      {isError ? <ErrorState onRetry={retry} /> : null}
       {ready && visible.length === 0 ? (
         <EmptyState title="この条件の記録はありません" message="追加タブから記録を作成できます。" />
       ) : null}
+    </>
+  );
 
-      {ready && view === 'day'
-        ? days.map((day) => {
-            const rows = visible.filter((e) => e.happened_on === day);
-            return (
-              <Group key={day} header={<GroupTitle title={formatDay(day)} total={rows.length > 1 ? netAmount(rows) : null} />}>
-                <GroupBody>{rows.map(renderEntry)}</GroupBody>
-              </Group>
-            );
-          })
-        : null}
+  const discardDialog = (
+    <DiscardDialog visible={panel.confirming} onDiscard={panel.discard} onCancel={panel.keepEditing} />
+  );
 
-      {ready && view === 'category'
-        ? categoryGroups.map((group) => {
-            const sign = group.type === 'income' ? 1 : -1;
-            return (
-              <Group key={`${group.type}${group.id}`} header={<GroupTitle title={group.name} total={sign * group.total} />}>
-                <GroupBody>
-                  {group.children.map((child, index) => {
-                    const amount = formatSigned(sign * child.total);
-                    const content = (
-                      <>
-                        <Icon name={categoryLook(group.name).icon} size={18} color={colors.muted} />
-                        <AppText variant="body" numberOfLines={1} style={child.id ? styles.link : undefined}>
-                          {child.name}
-                        </AppText>
-                        <AppText variant="caption" color="muted" style={styles.count}>
-                          {child.count}件
-                        </AppText>
-                        <AppText variant="item" color={group.type} style={styles.amountText}>
-                          {amount}
-                        </AppText>
-                      </>
-                    );
-                    const { id } = child;
-                    return id ? (
-                      <Tap
-                        key={id}
-                        label={`${child.name} ${amount} の推移を見る`}
-                        onPress={() => openTrend(id)}
-                        style={[styles.row, styles.total, rowDivider(index)]}>
-                        {content}
-                        <Icon name="chevronRight" size={14} color={colors.muted} />
-                      </Tap>
-                    ) : (
-                      <View key="none" style={[styles.row, styles.total, { paddingRight: 22 }]}>
-                        {content}
-                      </View>
-                    );
-                  })}
-                </GroupBody>
-              </Group>
-            );
-          })
-        : null}
+  if (!wide) {
+    return (
+      <Screen title={TITLE} right={stepper}>
+        {filters}
+        {ready ? (
+          <View style={styles.views}>
+            {([['day', '日付順'], ['category', 'カテゴリ別合計']] as const).map(([value, label]) => (
+              <Tap
+                key={value}
+                label={label}
+                selected={view === value}
+                onPress={() => setView(value)}
+                style={[styles.view, view === value && styles.selected]}>
+                <AppText variant="label">{label}</AppText>
+              </Tap>
+            ))}
+            <AppText color="body" aria-live="polite" style={{ marginLeft: 'auto' }}>
+              {visible.length}件
+            </AppText>
+          </View>
+        ) : null}
+        {status}
+        {ready && visible.length > 0 && view === 'day' ? (
+          <DayList entries={visible} resolve={resolve} onEdit={openEdit} />
+        ) : null}
+        {ready && visible.length > 0 && view === 'category' ? (
+          <CategoryList groups={categoryGroups} onOpenTrend={openTrend} />
+        ) : null}
+        {discardDialog}
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen
+      title={TITLE}
+      hideTitle
+      left={
+        <>
+          <AppText variant="title" heading={1}>
+            {TITLE}
+          </AppText>
+          {stepper}
+        </>
+      }
+      fluid>
+      <View style={styles.columns}>
+        <View style={styles.main}>
+          {filters}
+          {status}
+          {ready && visible.length > 0 ? (
+            <EntryTable
+              entries={visible}
+              resolve={resolve}
+              selectedId={hasPanel ? (panel.entry?.id ?? null) : undefined}
+              onSelect={hasPanel ? (entry) => panel.select(entry.id) : openEdit}
+            />
+          ) : null}
+        </View>
+        {ready ? (
+          <View style={styles.side}>
+            {hasPanel && (panel.entry || panel.message) ? (
+              <View style={[styles.panel, STICKY]}>
+                <EntryPanel panel={panel} categories={categories} onOpenTrend={openTrend} />
+                <Notice tone="success" message={panel.message} />
+              </View>
+            ) : null}
+            {visible.length > 0 ? <CategoryTotals groups={categoryGroups} onOpenTrend={openTrend} /> : null}
+          </View>
+        ) : null}
+      </View>
+      {discardDialog}
     </Screen>
   );
 }
 
-function GroupTitle({ title, total }: { title: string; total: number | null }) {
-  return (
-    <>
-      <AppText heading={2} strong style={{ fontSize: 13 }}>
-        {title}
-      </AppText>
-      {total === null ? null : (
-        <AppText color="body" style={{ fontSize: 13 }}>
-          {formatSigned(total)}
-        </AppText>
-      )}
-    </>
-  );
-}
+/** 表の下のほうの行を押しても編集欄が見えるように、画面の上に留める */
+const STICKY = Platform.select<object>({ web: { position: 'sticky' }, default: {} }) as ViewStyle;
 
 const styles = StyleSheet.create({
   segments: {
@@ -284,36 +268,25 @@ const styles = StyleSheet.create({
   },
   chipSelected: { borderColor: colors.ink, backgroundColor: colors.selected },
   chipName: { fontSize: 13, lineHeight: 18 },
-  views: { flexDirection: 'row', gap: 4 },
+  views: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   view: {
     minHeight: layout.touchTarget,
     paddingHorizontal: spacing.sm,
     borderRadius: radius.segment,
     justifyContent: 'center',
   },
-  row: { flexDirection: 'row', minHeight: 48 },
-  total: { alignItems: 'center', gap: spacing.xs },
-  name: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingRight: spacing.xs,
-    maxWidth: '55%',
+  columns: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
+  main: { flexGrow: 999, flexShrink: 1, flexBasis: 440, minWidth: 0, gap: spacing.sm },
+  side: { flexGrow: 1, flexShrink: 1, flexBasis: 300, minWidth: 0, gap: spacing.base },
+  // 下を通るカテゴリ別合計が透けないように、上下の余白ごと塗る
+  panel: {
+    top: 0,
+    zIndex: 1,
+    marginTop: -20,
+    paddingTop: 20,
+    paddingBottom: spacing.xs,
+    marginBottom: -spacing.xs,
+    backgroundColor: colors.canvas,
+    gap: spacing.base,
   },
-  link: {
-    flexShrink: 1,
-    textDecorationLine: 'underline',
-    textDecorationColor: colors.linkUnderline,
-  },
-  amount: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: spacing.xs,
-  },
-  note: { flex: 1, minWidth: 0 },
-  count: { flexGrow: 1, flexShrink: 0 },
-  amountText: { fontSize: 16, flexShrink: 0 },
 });

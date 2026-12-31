@@ -16,10 +16,20 @@ export function formatDayAmount(net: number, compact: boolean): string {
   return `${net > 0 ? '+' : ''}${text}`;
 }
 
+/** '2026-12-29' → '火' */
+export function formatWeekday(iso: string): string {
+  return '日月火水木金土'[new Date(`${iso}T00:00:00`).getDay()];
+}
+
+/** '2026-12-29' → '12月29日' */
+export function formatMonthDay(iso: string): string {
+  const [, month, day] = iso.split('-').map(Number);
+  return `${month}月${day}日`;
+}
+
 /** '2026-12-29' → '12月29日（火）' */
 export function formatDay(iso: string): string {
-  const d = new Date(`${iso}T00:00:00`);
-  return `${d.getMonth() + 1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`;
+  return `${formatMonthDay(iso)}（${formatWeekday(iso)}）`;
 }
 
 export function addMonths(date: Date, delta: number): Date {

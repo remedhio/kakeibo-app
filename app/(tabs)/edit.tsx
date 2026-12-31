@@ -1,20 +1,30 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useIsFocused } from '@react-navigation/native';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { EntryForm, EntryFormValues } from '@/components/EntryForm';
-import { BackButton, ConfirmDialog, EmptyState, ErrorState, LoadingState, Screen } from '@/components/ui';
+import { BackButton, ConfirmDialog, DiscardDialog, EmptyState, ErrorState, LoadingState, Screen } from '@/components/ui';
 import { useCategories } from '@/hooks/useCategories';
 import { deleteEntry, fetchEntry, updateEntry } from '@/lib/api/entries';
 import { invalidateEntryData, queryKeys } from '@/lib/api/keys';
 import type { EntryRow } from '@/lib/api/types';
+import { isDraftChanged, toEntryDraft, toEntryFields, type EntryDraft } from '@/lib/entryForm';
 import { failureMessage } from '@/lib/errors';
-import { formatCurrency, formatDay, toISODate } from '@/lib/format';
+import { formatCurrency, formatDay, parseMonthValue, toISODate } from '@/lib/format';
 import { goBack } from '@/lib/navigation';
 import { categoryResolver, UNCATEGORIZED } from '@/lib/summary';
+import { trendParams } from '@/lib/trend';
 import { useAuth } from '@/providers/AuthProvider';
 
 const TITLE = '記録を編集';
+
+const toDraft = (values: EntryFormValues): EntryDraft => ({
+  type: values.type,
+  amount: values.amount,
+  happenedOn: toISODate(values.selectedDate),
+  categoryId: values.categoryId,
+  note: values.note,
+});
 
 export default function EditEntryScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -28,6 +38,8 @@ function EditEntry({ id }: { id: string }) {
   const userId = session?.user?.id;
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
+  // 未保存の変更を捨てて推移へ移るか、確かめている相手のカテゴリ
+  const [leavingTo, setLeavingTo] = useState<string | null>(null);
 
   const categories = useCategories();
   const entryQuery = useQuery({
@@ -51,13 +63,7 @@ function EditEntry({ id }: { id: string }) {
   };
   const updateMutation = useMutation({
     mutationFn: (values: EntryFormValues) =>
-      updateEntry(userId!, id, {
-        type: values.type,
-        amount: Number(values.amount),
-        happened_on: toISODate(values.selectedDate),
-        category_id: values.categoryId,
-        note: values.note.trim() || null,
-      }),
+      updateEntry(userId!, id, toEntryFields(toDraft(values))),
     onSuccess,
   });
   const deleteMutation = useMutation({ mutationFn: () => deleteEntry(userId!, id), onSuccess });
@@ -83,6 +89,11 @@ function EditEntry({ id }: { id: string }) {
   }
 
   const { category, parent } = categoryResolver(categories.data)(entry);
+  const openTrend = (categoryId: string) =>
+    router.navigate({
+      pathname: '/(tabs)/trend',
+      params: trendParams(categoryId, parseMonthValue(entry.happened_on)),
+    });
   return (
     <>
       <EntryForm
@@ -107,6 +118,10 @@ function EditEntry({ id }: { id: string }) {
           deleteMutation.reset();
           setConfirming(true);
         }}
+        onOpenTrend={(categoryId, values) => {
+          if (isDraftChanged(toEntryDraft(entry, category?.id ?? null), toDraft(values))) setLeavingTo(categoryId);
+          else openTrend(categoryId);
+        }}
       />
       <ConfirmDialog
         visible={confirming}
@@ -117,6 +132,11 @@ function EditEntry({ id }: { id: string }) {
         error={deleteMutation.isError ? failureMessage('削除に失敗しました', deleteMutation.error) : null}
         onConfirm={() => deleteMutation.mutate()}
         onCancel={() => setConfirming(false)}
+      />
+      <DiscardDialog
+        visible={leavingTo !== null}
+        onDiscard={() => leavingTo && openTrend(leavingTo)}
+        onCancel={() => setLeavingTo(null)}
       />
     </>
   );
