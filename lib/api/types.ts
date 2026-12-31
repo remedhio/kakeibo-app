@@ -18,11 +18,6 @@ export type CategoryAmountRow = {
   amount: number;
 };
 
-export type MonthlyCategoryAmount = {
-  month: string;
-  amount: number;
-};
-
 /** Supabase row before join normalization (categories may be an array). */
 export type RawEntryRow = Omit<EntryRow, 'categories'> & {
   categories?: CategoryJoin | CategoryJoin[] | null;

@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { Button, Notice, Screen, TextField } from '@/components/ui';
-import { colors, fonts, spacing, typography } from '@/constants/theme';
+import { View } from 'react-native';
+import { AuthPanel } from '@/components/AuthPanel';
+import { Button, Notice, TextField } from '@/components/ui';
+import { spacing } from '@/constants/theme';
 import { LOGIN_ERROR_MESSAGE, RESET_EMAIL_SENT_MESSAGE, isValidEmail } from '@/lib/auth';
 import { useAuth } from '@/providers/AuthProvider';
 
@@ -61,30 +62,28 @@ export default function SignInScreen() {
   };
 
   return (
-    <Screen>
-      <View style={styles.panel}>
-        <Text style={styles.brand}>家計簿</Text>
-        <Text style={styles.subtitle}>アカウントにサインイン</Text>
-        <TextField
-          label="メールアドレス"
-          autoCapitalize="none"
-          autoComplete="email"
-          keyboardType="email-address"
-          placeholder="メールアドレス"
-          value={email}
-          onChangeText={setEmail}
-          invalid={message?.invalid === 'email'}
-        />
-        <TextField
-          label="パスワード"
-          secureTextEntry
-          autoComplete="password"
-          placeholder="パスワード"
-          value={password}
-          onChangeText={setPassword}
-          invalid={message?.invalid === 'password'}
-        />
-        <Notice tone={message?.tone} message={message?.text} />
+    <AuthPanel subtitle="アカウントにサインイン">
+      <TextField
+        label="メールアドレス"
+        autoCapitalize="none"
+        autoComplete="email"
+        keyboardType="email-address"
+        value={email}
+        onChangeText={setEmail}
+        invalid={message?.invalid === 'email'}
+        style={{ minHeight: 48 }}
+      />
+      <TextField
+        label="パスワード"
+        secureTextEntry
+        autoComplete="current-password"
+        value={password}
+        onChangeText={setPassword}
+        invalid={message?.invalid === 'password'}
+        style={{ minHeight: 48 }}
+      />
+      <Notice tone={message?.tone} message={message?.text} />
+      <View style={{ gap: spacing.xs }}>
         <Button title="ログイン" onPress={onSignIn} loading={loading || submitting} />
         <Button
           title="パスワードを忘れた"
@@ -94,31 +93,6 @@ export default function SignInScreen() {
           disabled={submitting}
         />
       </View>
-    </Screen>
+    </AuthPanel>
   );
 }
-
-const styles = StyleSheet.create({
-  panel: {
-    flex: 1,
-    justifyContent: 'center',
-    gap: spacing.base,
-    maxWidth: 420,
-    alignSelf: 'center',
-    width: '100%',
-    paddingBottom: 80,
-  },
-  brand: {
-    fontFamily: fonts.sans,
-    fontSize: typography.figure.fontSize,
-    fontWeight: typography.figure.fontWeight,
-    letterSpacing: typography.figure.letterSpacing,
-    color: colors.ink,
-  },
-  subtitle: {
-    fontFamily: fonts.sans,
-    fontSize: typography.body.fontSize,
-    color: colors.body,
-    marginBottom: spacing.xs,
-  },
-});

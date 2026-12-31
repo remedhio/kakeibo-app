@@ -202,13 +202,10 @@ GitHub リポジトリ直下に `package.json`・`vercel.json`・`app/` があ�
 
 パスワード再設定メールは `/reset-password` に戻ります。手順と貼る値の詳細は [SECURITY.md](SECURITY.md) の「3. Site URL と Redirect URLs」を見てください。
 
-いまの本番ホストを使う場合の最短設定:
+- **Site URL:** `https://本番ドメイン`（Vercel → Settings → Domains に出ているもの）
+- **Redirect URLs:** `https://本番ドメイン/reset-password` だけ
 
-- **Site URL:** `https://kakeibo-npgsq2e5v-remedhos-projects.vercel.app`
-- **Redirect URLs:**
-  - `https://kakeibo-npgsq2e5v-remedhos-projects.vercel.app/reset-password`
-  - `https://kakeibo-*-remedhos-projects.vercel.app/**`（プレビュー・再デプロイ用）
-  - `http://localhost:8081/**`
+`*` を使った `vercel.app` の指定は入れないでください。理由は SECURITY.md にあります。
 
 ## セキュリティに関する注意
 

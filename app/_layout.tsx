@@ -75,7 +75,6 @@ function AppStack() {
         <Stack.Screen name="sign-in" options={{ title: 'サインイン', headerShown: false }} />
         <Stack.Screen name="reset-password" options={{ title: 'パスワード再設定', headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal', title: '使い方' }} />
       </Stack>
     </>
   );

@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Button, Notice, Screen, TextField } from '@/components/ui';
-import { colors, fonts, spacing, typography } from '@/constants/theme';
+import { AuthPanel } from '@/components/AuthPanel';
+import { AppText, Button, Notice, TextField } from '@/components/ui';
+import { spacing } from '@/constants/theme';
 import { MIN_PASSWORD_LENGTH, validatePassword } from '@/lib/auth';
 import { useAuth } from '@/providers/AuthProvider';
 
@@ -16,7 +17,8 @@ export default function ResetPasswordScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<FormError | null>(null);
 
-  const canReset = passwordRecovery || !!session;
+  // ログイン中というだけでは変更させない。更新の直後、次の画面へ移るまでは入力欄を残す
+  const canReset = passwordRecovery || submitting;
 
   const onSubmit = async () => {
     const passwordError = validatePassword(password);
@@ -32,10 +34,9 @@ export default function ResetPasswordScreen() {
     setSubmitting(true);
     try {
       await updatePassword(password);
-      router.replace({ pathname: '/(tabs)/add', params: { notice: 'password-updated' } });
+      router.replace('/(tabs)/add');
     } catch (e) {
       setError({ text: (e as Error).message });
-    } finally {
       setSubmitting(false);
     }
   };
@@ -50,76 +51,47 @@ export default function ResetPasswordScreen() {
     }
   };
 
+  const backButton = <Button title="ログイン画面へ" variant="ghost" onPress={onBackToSignIn} />;
+
+  if (!canReset && !loading) {
+    return (
+      <AuthPanel subtitle="新しいパスワードを設定">
+        <AppText variant="body" color="body">
+          メールの再設定リンクから開いてください。期限切れの場合はログイン画面から再度リクエストできます。
+        </AppText>
+        <Notice message={error?.text} />
+        {backButton}
+      </AuthPanel>
+    );
+  }
+
   return (
-    <Screen>
-      <View style={styles.panel}>
-        <Text style={styles.brand}>家計簿</Text>
-        <Text style={styles.subtitle}>新しいパスワードを設定</Text>
-        {!canReset && !loading ? (
-          <Text style={styles.hint}>
-            メールの再設定リンクから開いてください。期限切れの場合はログイン画面から再度リクエストできます。
-          </Text>
-        ) : (
-          <>
-            <TextField
-              label="新しいパスワード"
-              secureTextEntry
-              autoComplete="new-password"
-              placeholder={`${MIN_PASSWORD_LENGTH}文字以上`}
-              value={password}
-              onChangeText={setPassword}
-              invalid={error?.invalid === 'password'}
-            />
-            <TextField
-              label="パスワード（確認）"
-              secureTextEntry
-              autoComplete="new-password"
-              placeholder="もう一度入力"
-              value={confirm}
-              onChangeText={setConfirm}
-              invalid={error?.invalid === 'confirm'}
-            />
-            <Notice message={error?.text} />
-            <Button title="パスワードを更新" onPress={onSubmit} loading={loading || submitting} />
-          </>
-        )}
-        <Button
-          title="ログイン画面へ"
-          variant="ghost"
-          onPress={onBackToSignIn}
-        />
+    <AuthPanel subtitle="新しいパスワードを設定">
+      <TextField
+        label="新しいパスワード"
+        secureTextEntry
+        autoComplete="new-password"
+        placeholder={`${MIN_PASSWORD_LENGTH}文字以上`}
+        value={password}
+        onChangeText={setPassword}
+        invalid={error?.invalid === 'password'}
+        style={{ minHeight: 48 }}
+      />
+      <TextField
+        label="パスワード（確認）"
+        secureTextEntry
+        autoComplete="new-password"
+        placeholder="もう一度入力"
+        value={confirm}
+        onChangeText={setConfirm}
+        invalid={error?.invalid === 'confirm'}
+        style={{ minHeight: 48 }}
+      />
+      <Notice message={error?.text} />
+      <View style={{ gap: spacing.xs }}>
+        <Button title="パスワードを更新" onPress={onSubmit} loading={loading || submitting} />
+        {backButton}
       </View>
-    </Screen>
+    </AuthPanel>
   );
 }
-
-const styles = StyleSheet.create({
-  panel: {
-    flex: 1,
-    justifyContent: 'center',
-    gap: spacing.base,
-    maxWidth: 420,
-    alignSelf: 'center',
-    width: '100%',
-    paddingBottom: 80,
-  },
-  brand: {
-    fontFamily: fonts.sans,
-    fontSize: typography.figure.fontSize,
-    fontWeight: typography.figure.fontWeight,
-    letterSpacing: typography.figure.letterSpacing,
-    color: colors.ink,
-  },
-  subtitle: {
-    fontFamily: fonts.sans,
-    fontSize: typography.body.fontSize,
-    color: colors.body,
-    marginBottom: spacing.xs,
-  },
-  hint: {
-    fontFamily: fonts.sans,
-    fontSize: typography.body.fontSize,
-    color: colors.body,
-    lineHeight: 22,
-  },
-});

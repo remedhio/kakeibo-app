@@ -1,16 +1,21 @@
 import { Platform, type ViewStyle } from 'react-native';
 import { colors, radius } from '@/constants/theme';
 
-const gradient = `linear-gradient(${colors.primaryButtonTop}, ${colors.primaryButtonBottom})`;
+/** グラデーションが使えない環境では、to の単色で出る */
+export function gradientStyle(from: string, to: string, angle = 180): ViewStyle {
+  const image = `linear-gradient(${angle}deg, ${from}, ${to})`;
+  return {
+    backgroundColor: to,
+    ...(Platform.select<object>({
+      web: { backgroundImage: image },
+      default: { experimental_backgroundImage: image },
+    }) as ViewStyle),
+  };
+}
 
 /** 主ボタンの面。目立つ主ボタンは1画面に1つにする */
 export const primaryButtonStyle: ViewStyle = {
-  // グラデーションが使えない環境では、この単色で出る
-  backgroundColor: colors.primaryButtonBottom,
-  ...(Platform.select<object>({
-    web: { backgroundImage: gradient },
-    default: { experimental_backgroundImage: gradient },
-  }) as ViewStyle),
+  ...gradientStyle(colors.primaryButtonTop, colors.primaryButtonBottom),
   borderWidth: 1,
   borderColor: colors.primaryButtonBorder,
   borderRadius: radius.control,

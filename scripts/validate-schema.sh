@@ -34,6 +34,9 @@ done
 
 require "categories RLS" 'enable row level security'
 require "entries_select_personal policy" 'entries_select_personal'
+for policy in categories_insert_own_parent categories_update_own_parent entries_insert_own_category entries_update_own_category; do
+  require "$policy policy" "create policy $policy"
+done
 require "anon revoke" 'revoke all on table public\.categories from anon'
 require "unique parent index" 'categories_unique_parent_personal'
 require "unique child index" 'categories_unique_child_personal'

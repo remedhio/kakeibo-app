@@ -2,6 +2,8 @@ import type { FontVariant } from 'react-native';
 
 export const fonts = {
   sans: 'Geist, "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif',
+  /** PC版の小さな操作部品 */
+  control: 'Inter, "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif',
 };
 
 /**
@@ -16,11 +18,16 @@ export const colors = {
   selected: '#f1f3f7',
   tabActive: '#f5f5f7',
   overlay: 'rgba(17, 17, 17, 0.45)',
+  menuLeft: '#fbf9f7',
+  menuRight: '#f8f7fc',
+  menuActive: '#edebec',
 
   // 線
   line: '#e5e7eb',
   controlLine: '#d2d5da',
   inputLine: '#8a8f99',
+  emptyDayLine: '#f1f2f4',
+  linkUnderline: '#9ca3af',
   focus: '#194afb',
 
   // 文字
@@ -36,9 +43,14 @@ export const colors = {
   primaryButtonHighlight: 'rgba(255, 255, 255, 0.14)',
   primaryButtonText: '#ffffff',
 
+  // アプリの印
+  brandMarkTop: '#d14300',
+  brandMarkBottom: '#bd3a00',
+
   // 意味
   income: '#187a33',
   expense: '#111111',
+  expenseIcon: '#ea580c',
   success: '#187a33',
   danger: '#c4262e',
 
@@ -48,6 +60,7 @@ export const colors = {
   // 推移グラフの棒
   chartMonth: '#c4c7cd',
   chartSelectedMonth: '#ea580c',
+  chartBaseline: '#8a8f99',
 };
 
 /** 親カテゴリの色。隣り合っても見分けられることを確認済みなので、変えるときは再確認する */
@@ -58,6 +71,16 @@ export const categoryColors: Record<string, string> = {
   投資: '#b7860b',
   給料: '#15803d',
   貯金: '#15803d',
+  未分類: '#6b7280',
+};
+
+/** 内訳の帯で、カテゴリの色に重ねる文字 */
+export const categoryBarTextColors: Record<string, string> = {
+  固定費: '#ffffff',
+  変動費: '#111111',
+  特別費: '#ffffff',
+  投資: '#111111',
+  未分類: '#ffffff',
 };
 
 export const spacing = {
@@ -65,10 +88,8 @@ export const spacing = {
   xs: 8,
   sm: 12,
   base: 16,
-  md: 20,
   lg: 24,
   xl: 32,
-  xxl: 48,
 };
 
 export const radius = {
@@ -81,6 +102,7 @@ export const radius = {
 
 export const typography = {
   figure: { fontSize: 38, fontWeight: '600' as const, lineHeight: 44, letterSpacing: -1.2 },
+  subFigure: { fontSize: 24, fontWeight: '600' as const, lineHeight: 30, letterSpacing: -0.5 },
   title: { fontSize: 18, fontWeight: '600' as const, lineHeight: 27 },
   section: { fontSize: 17, fontWeight: '500' as const, lineHeight: 25 },
   item: { fontSize: 15, fontWeight: '600' as const, lineHeight: 22 },
@@ -105,6 +127,11 @@ export const layout = {
   contentPadding: 16,
   contentPaddingWide: 24,
   compactBreakpoint: 640,
+  /** この幅からPC版（左メニュー）にする */
+  wideBreakpoint: 900,
+  menuWidth: 228,
   touchTarget: 44,
   primaryButtonHeight: 48,
+  /** PC版の見出しに並ぶ操作部品 */
+  smallControl: 36,
 };

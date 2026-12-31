@@ -23,7 +23,7 @@ export function ErrorState({
     <View style={styles.center}>
       <Text style={styles.title}>エラー</Text>
       <Text style={styles.message}>{message}</Text>
-      {onRetry ? <Button title="再試行" onPress={onRetry} style={{ marginTop: spacing.sm, minWidth: 140 }} /> : null}
+      {onRetry ? <Button title="再試行" variant="secondary" onPress={onRetry} style={{ marginTop: spacing.sm, minWidth: 140 }} /> : null}
     </View>
   );
 }
@@ -45,6 +45,7 @@ export function EmptyState({
       {message ? <Text style={styles.message}>{message}</Text> : null}
       <Button
         title={actionLabel}
+        variant="secondary"
         onPress={() => router.push(actionHref as any)}
         style={{ marginTop: spacing.sm, minWidth: 160 }}
       />

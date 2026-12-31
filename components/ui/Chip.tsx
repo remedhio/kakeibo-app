@@ -1,39 +1,35 @@
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { colors, fonts, layout, numeric, radius, spacing, typography } from '@/constants/theme';
+import { StyleSheet, View } from 'react-native';
+import { colors, layout, radius, spacing } from '@/constants/theme';
+import { AppText } from './AppText';
+import { Tap } from './Tap';
 
 type ChipProps = {
   label: string;
-  selected?: boolean;
+  selected: boolean;
   onPress: () => void;
-  subtitle?: string;
-  invalid?: boolean;
+  /** 並べて幅をそろえるとき。長い名前は2行にし、それでも入らなければ「…」で切る */
+  fill?: boolean;
 };
 
-export function Chip({ label, selected, onPress, subtitle, invalid }: ChipProps) {
+export function Chip({ label, selected, onPress, fill }: ChipProps) {
   return (
-    <TouchableOpacity
+    <Tap
       onPress={onPress}
-      style={[styles.chip, invalid && { borderColor: colors.danger }, selected && styles.chipSelected]}
-      activeOpacity={0.85}
-      accessibilityRole="button"
-      accessibilityState={{ selected: !!selected }}
-      accessibilityLabel={subtitle ? `${label} ${subtitle}` : label}>
-      <Text style={[styles.label, selected && styles.textSelected]} numberOfLines={1}>
+      selected={selected}
+      label={label}
+      style={[styles.chip, fill && styles.chipFill, selected && styles.chipSelected]}>
+      <AppText variant="label" color={selected ? 'onInk' : 'ink'} numberOfLines={2} style={styles.chipText}>
         {label}
-      </Text>
-      {subtitle ? (
-        <Text style={[styles.subtitle, selected && styles.textSelected]} numberOfLines={1}>
-          {subtitle}
-        </Text>
-      ) : null}
-    </TouchableOpacity>
+      </AppText>
+    </Tap>
   );
 }
 
 type TypeToggleProps = {
   value: 'income' | 'expense';
   onChange: (value: 'income' | 'expense') => void;
+  /** 横幅いっぱいに広げる */
+  fill?: boolean;
 };
 
 const TYPE_OPTIONS = [
@@ -41,34 +37,26 @@ const TYPE_OPTIONS = [
   { value: 'income', label: '収入' },
 ] as const;
 
-export function TypeToggle({ value, onChange }: TypeToggleProps) {
+export function TypeToggle({ value, onChange, fill }: TypeToggleProps) {
   return (
     <View style={styles.toggleRow}>
       {TYPE_OPTIONS.map((option) => {
         const selected = option.value === value;
         return (
-          <Pressable
+          <Tap
             key={option.value}
             onPress={() => onChange(option.value)}
-            style={[styles.toggle, selected && { backgroundColor: colors.selected }]}
-            accessibilityRole="button"
-            accessibilityState={{ selected }}
-            accessibilityLabel={option.label}>
-            <Text style={[styles.toggleLabel, selected && { color: colors.ink }]}>{option.label}</Text>
-          </Pressable>
+            selected={selected}
+            label={option.label}
+            style={[styles.toggle, fill && { flex: 1 }, selected && { backgroundColor: colors.selected }]}>
+            <AppText variant="body" color={selected ? 'ink' : 'body'} style={{ fontWeight: '500' }}>
+              {option.label}
+            </AppText>
+          </Tap>
         );
       })}
     </View>
   );
-}
-
-type ChipRowProps = {
-  children: ReactNode;
-};
-
-/** カテゴリなどを折り返して全部見える行 */
-export function ChipScrollRow({ children }: ChipRowProps) {
-  return <View style={styles.wrapRow}>{children}</View>;
 }
 
 const styles = StyleSheet.create({
@@ -82,37 +70,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: layout.touchTarget,
   },
+  chipText: { textAlign: 'center', lineHeight: 18 },
+  chipFill: { width: '100%', paddingHorizontal: 4 },
   chipSelected: { backgroundColor: colors.ink, borderColor: colors.ink },
-  label: {
-    fontFamily: fonts.sans,
-    fontSize: typography.label.fontSize,
-    fontWeight: typography.label.fontWeight,
-    color: colors.ink,
-  },
-  subtitle: {
-    ...numeric,
-    fontSize: typography.caption.fontSize,
-    color: colors.body,
-  },
-  textSelected: { color: colors.onInk },
   toggleRow: { flexDirection: 'row', gap: spacing.xxs },
   toggle: {
-    flex: 1,
-    height: layout.touchTarget,
+    minHeight: layout.touchTarget,
+    paddingHorizontal: spacing.base,
     borderRadius: radius.segment,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  toggleLabel: {
-    fontFamily: fonts.sans,
-    fontSize: typography.buttonLarge.fontSize,
-    fontWeight: typography.buttonLarge.fontWeight,
-    color: colors.body,
-  },
-  wrapRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    alignItems: 'flex-start',
   },
 });

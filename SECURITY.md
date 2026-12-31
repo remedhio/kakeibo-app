@@ -26,65 +26,31 @@
 
 ### 3. Site URL と Redirect URLs（必須）
 
-パスワード再設定メールのリンク先は、アプリが `redirectTo` に渡す URL です。いまの実装では **今開いているサイトの origin + `/reset-password`** になります。
+パスワード再設定メールのリンク先は、**今開いているサイトの origin + `/reset-password`** です。Supabase は、この URL が **Redirect URLs の許可リストに一致しないとリンク先に使いません**。
 
-例（本番で「パスワードを忘れた」を押した場合）:
-
-```
-https://kakeibo-npgsq2e5v-remedhos-projects.vercel.app/reset-password
-```
-
-Supabase は、この URL が **Redirect URLs の許可リストに一致しないとメールリンクを拒否**します。Site URL は、許可リストに載っていないときやメールテンプレートのデフォルト戻り先です。
-
-#### 3-1. 画面を開く
-
-1. [URL Configuration](https://supabase.com/dashboard/project/rnycpllyfzndomosxhrb/auth/url-configuration) を開く  
-   （左メニュー Authentication → URL Configuration）
-2. 上の **Site URL** と、下の **Redirect URLs** を別々に設定する
-
-#### 3-2. Site URL（1つだけ）
-
-**Site URL** に次をそのまま貼る（末尾スラッシュなし）:
-
-```
-https://kakeibo-npgsq2e5v-remedhos-projects.vercel.app
-```
-
-Save する。
-
-注意: `kakeibo-npgsq2e5v-...` の `npgsq2e5v` は **そのデプロイ専用の ID** です。Vercel で再デプロイすると URL が変わります。安定した本番ドメイン（Vercel → プロジェクト → Settings → Domains。例: `https://kakeibo-app.vercel.app` やカスタムドメイン）がある場合は、**そちらを Site URL にする**方がよいです。そのときは下の Redirect URLs も、そのドメインに合わせて追加してください。
-
-#### 3-3. Redirect URLs（複数）
-
-**Redirect URLs** に、次を **1行ずつ Add** する。`*` や `**` はそのまま入力する（ワイルドカード）。
+1. Vercel → プロジェクト → Settings → Domains で、本番ドメインを確認する（以下 `本番ドメイン` と書く）
+2. [URL Configuration](https://supabase.com/dashboard/project/rnycpllyfzndomosxhrb/auth/url-configuration) を開く
+3. **Site URL** を `https://本番ドメイン` にする（末尾スラッシュなし）
+4. **Redirect URLs** を次の行だけにする。ほかの行は消す
 
 | 用途 | 貼る値 |
 |------|--------|
-| 本番（今回のデプロイ）の再設定画面 | `https://kakeibo-npgsq2e5v-remedhos-projects.vercel.app/reset-password` |
-| 今後の Vercel デプロイ・プレビュー（ID が変わっても通す） | `https://kakeibo-*-remedhos-projects.vercel.app/**` |
-| ローカル（`npm run web` / `npm start` の既定ポート） | `http://localhost:8081/**` |
+| 本番の再設定画面 | `https://本番ドメイン/reset-password` |
+| ローカルで再設定を試すときだけ | `http://localhost:8081/reset-password` |
 
-任意で足してよいもの:
+#### ワイルドカードを使わない
 
-| 用途 | 貼る値 |
-|------|--------|
-| ポートが 8081 以外になったとき | `http://localhost:8082/**` |
-| 安定本番ドメインがあるとき | `https://（Domainsに出ている本番ホスト）/reset-password` |
+Redirect URLs に `*` を含む `vercel.app` の行があれば**消してください**。`vercel.app` は他人も使うドメインなので、再設定のリンク先は自分の本番ドメインだけに限ります。
 
-Save する。
+そのため、プレビュー版（デプロイごとに変わる URL）ではパスワードを再設定できません。本番の画面から行ってください。身に覚えのない再設定メールのリンクは開かないでください。
 
-`**` はパス全体（`/reset-password` 含む）にマッチします。本番だけ exact パス、プレビューはワイルドカード、という分け方です。
+#### 動きの確認
 
-#### 3-4. 動きの確認
+1. 本番サイトのサインイン画面で自分のメールを入れ、「パスワードを忘れた」を押す
+2. **同じブラウザ**でメールのリンクを開く（別のブラウザや端末では使えません）
+3. 「新しいパスワードを設定」の入力欄が出ること
 
-1. 本番サイトを開く
-2. サインイン画面で自分のメールを入れ、「パスワードを忘れた」を押す
-3. メールのリンク先が  
-   `https://kakeibo-npgsq2e5v-remedhos-projects.vercel.app/reset-password`  
-   になっていること
-4. リンクを開くと「新しいパスワードを設定」画面になること
-
-リンクを開いてエラーになる場合は、Redirect URLs の行が上表と一字一句同じか（`https`、末尾 `/**`、ホスト名）を確認してください。
+入力欄が出ないときは、Redirect URLs と本番ドメインが一字一句同じか、リンクの期限が切れていないかを確認してください。入力の途中で画面を再読み込みしたときも、申し込みからやり直します。
 
 ### 4. データベース権限の適用
 
@@ -92,7 +58,13 @@ Save する。
 
 これで未ログイン（`anon`）はテーブルに触れず、世帯メンバーの自己加入もできなくなります。
 
-### 5. 任意: ログインの Bot 対策
+続けて `supabase/migrations/20261231150000_require_own_category_refs.sql` を実行します。記録とカテゴリが、他人のカテゴリを参照できなくなります。既存のデータは変わりません。
+
+### 5. パスワード変更の保護（推奨）
+
+Authentication → Providers → Email の **Secure password change** をオンにします。ログインしてから時間がたった状態では、再認証なしにパスワードを変えられなくなります。アプリの画面でも再設定メールから開いたときだけ変更できるようにしていますが、画面側の制限だけでは API を直接呼ぶ操作を防げません。
+
+### 6. 任意: ログインの Bot 対策
 
 Authentication → Bot and Abuse Protection で CAPTCHA を有効にできます。
 
@@ -114,6 +86,7 @@ Authentication → Bot and Abuse Protection で CAPTCHA を有効にできます
 - ログイン失敗メッセージを一般化（メール有無を漏らさない）
 - PKCE + 起動時の `getUser()` によるセッション検証
 - ルートの AuthGate（未ログインは `/sign-in`、復旧中は `/reset-password`）
-- パスワード再設定フロー
+- パスワード再設定フロー（メールのリンクから開いたときだけ変更できる）
+- 認証情報を URL から読むのは再設定画面のコードだけ（細工したリンクでログアウトさせられない）
 - クエリの `user_id` 絞り込み（RLS に加えて）
 - Vercel のセキュリティヘッダ（CSP など）

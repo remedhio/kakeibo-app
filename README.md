@@ -28,7 +28,7 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 1. [Supabase](https://supabase.com) でプロジェクトを作成
 2. SQL Editor で `supabase/schema.sql` を実行
 3. 続けて `supabase/migrations/20260828150000_harden_grants_and_member_insert.sql` を実行
-4. **既存 DB をアップグレードする場合**は `supabase/migrations/20260907140000_merge_duplicate_categories_and_unique.sql` を 1 回実行
+4. **既存 DB をアップグレードする場合**は `supabase/migrations/20260907140000_merge_duplicate_categories_and_unique.sql` を 1 回実行し、続けて `supabase/migrations/20261231150000_require_own_category_refs.sql` を実行
 
 詳細は [SETUP.md](SETUP.md)。
 
