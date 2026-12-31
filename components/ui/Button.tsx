@@ -1,5 +1,6 @@
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, ViewStyle } from 'react-native';
 import { colors, fonts, layout, radius, typography } from '@/constants/theme';
+import { primaryButtonStyle } from './primaryButtonStyle';
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
@@ -14,8 +15,7 @@ type Props = {
 
 export function Button({ title, onPress, variant = 'primary', disabled, loading, style }: Props) {
   const isDisabled = disabled || loading;
-  const spinnerColor =
-    variant === 'secondary' || variant === 'ghost' ? colors.ink : colors.onPrimary;
+  const textStyle = textStyles[variant];
   return (
     <TouchableOpacity
       style={[styles.base, styles[variant], isDisabled && styles.disabled, style]}
@@ -26,16 +26,9 @@ export function Button({ title, onPress, variant = 'primary', disabled, loading,
       accessibilityLabel={title}
       accessibilityState={{ disabled: isDisabled }}>
       {loading ? (
-        <ActivityIndicator color={spinnerColor} />
+        <ActivityIndicator color={textStyle.color} />
       ) : (
-        <Text
-          style={[
-            styles.text,
-            (variant === 'secondary' || variant === 'ghost') && styles.textInk,
-            variant === 'danger' && styles.textOnPrimary,
-          ]}>
-          {title}
-        </Text>
+        <Text style={[styles.text, textStyle]}>{title}</Text>
       )}
     </TouchableOpacity>
   );
@@ -45,26 +38,30 @@ const styles = StyleSheet.create({
   base: {
     paddingVertical: 12,
     paddingHorizontal: 18,
-    borderRadius: radius.md,
+    borderRadius: radius.control,
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: layout.touchTarget,
   },
-  primary: { backgroundColor: colors.primary },
+  primary: { ...primaryButtonStyle, minHeight: layout.primaryButtonHeight },
   secondary: {
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.hairlineStrong,
+    borderColor: colors.controlLine,
   },
-  danger: { backgroundColor: colors.danger },
-  ghost: { backgroundColor: 'transparent', minHeight: 40, paddingVertical: 10 },
+  danger: { backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.danger },
+  ghost: { backgroundColor: 'transparent' },
   disabled: { opacity: 0.5 },
   text: {
     fontFamily: fonts.sans,
-    color: colors.onPrimary,
     fontSize: typography.button.fontSize,
     fontWeight: typography.button.fontWeight,
   },
-  textInk: { color: colors.ink },
-  textOnPrimary: { color: colors.onPrimary },
+});
+
+const textStyles = StyleSheet.create({
+  primary: { color: colors.primaryButtonText, fontSize: typography.buttonLarge.fontSize },
+  secondary: { color: colors.ink },
+  danger: { color: colors.danger, fontWeight: '600' },
+  ghost: { color: colors.ink },
 });

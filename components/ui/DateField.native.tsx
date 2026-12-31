@@ -9,8 +9,9 @@ import {
   View,
 } from 'react-native';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
-import { colors, fonts, layout, radius, spacing, typography } from '@/constants/theme';
+import { colors, fonts, layout, numeric, radius, spacing, typography } from '@/constants/theme';
 import { formatDate, formatMonth } from '@/lib/format';
+import { Icon } from './Icon';
 
 export type DateFieldProps = {
   label?: string;
@@ -110,7 +111,7 @@ export function MonthPicker({ value, onChange, onPrev, onNext, label }: MonthPic
     <View style={styles.monthRow}>
       {onPrev ? (
         <TouchableOpacity onPress={onPrev} hitSlop={8} style={styles.navBtn} accessibilityRole="button" accessibilityLabel="前の月">
-          <Text style={styles.nav}>‹</Text>
+          <Icon name="chevronLeft" />
         </TouchableOpacity>
       ) : null}
       <View style={styles.monthCenter}>
@@ -125,7 +126,7 @@ export function MonthPicker({ value, onChange, onPrev, onNext, label }: MonthPic
       </View>
       {onNext ? (
         <TouchableOpacity onPress={onNext} hitSlop={8} style={styles.navBtn} accessibilityRole="button" accessibilityLabel="次の月">
-          <Text style={styles.nav}>›</Text>
+          <Icon name="chevronRight" />
         </TouchableOpacity>
       ) : null}
       {open && Platform.OS === 'android' ? (
@@ -148,26 +149,26 @@ export function MonthPicker({ value, onChange, onPrev, onNext, label }: MonthPic
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: spacing.xxs },
+  wrap: { gap: 6 },
   label: {
     fontFamily: fonts.sans,
-    fontSize: typography.caption.fontSize,
-    fontWeight: '600',
-    color: colors.body,
+    fontSize: typography.label.fontSize,
+    fontWeight: typography.label.fontWeight,
+    color: colors.ink,
   },
   field: {
     borderWidth: 1,
-    borderColor: colors.hairline,
-    borderRadius: radius.md,
+    borderColor: colors.inputLine,
+    borderRadius: radius.control,
     backgroundColor: colors.surface,
     paddingHorizontal: spacing.base,
     paddingVertical: spacing.sm,
-    minHeight: 44,
+    minHeight: layout.touchTarget,
     justifyContent: 'center',
   },
   fieldText: {
     fontFamily: fonts.sans,
-    fontSize: typography.bodyMd.fontSize,
+    fontSize: typography.input.fontSize,
     color: colors.ink,
   },
   monthRow: {
@@ -179,14 +180,14 @@ const styles = StyleSheet.create({
   monthCenter: { alignItems: 'center', gap: spacing.xxs, flex: 1, maxWidth: 240 },
   monthLabel: {
     fontFamily: fonts.sans,
-    fontSize: typography.titleMd.fontSize,
-    fontWeight: typography.titleMd.fontWeight,
+    fontSize: typography.section.fontSize,
+    fontWeight: typography.section.fontWeight,
     color: colors.ink,
   },
   monthField: {
     borderWidth: 1,
-    borderColor: colors.hairline,
-    borderRadius: radius.md,
+    borderColor: colors.inputLine,
+    borderRadius: radius.control,
     backgroundColor: colors.surface,
     paddingHorizontal: spacing.base,
     paddingVertical: spacing.sm,
@@ -194,8 +195,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   monthFieldText: {
-    fontFamily: fonts.mono,
-    fontSize: typography.bodyMd.fontSize,
+    ...numeric,
+    fontSize: typography.input.fontSize,
     color: colors.ink,
   },
   navBtn: {
@@ -203,11 +204,6 @@ const styles = StyleSheet.create({
     height: layout.touchTarget,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  nav: {
-    fontSize: 28,
-    color: colors.ink,
-    lineHeight: 32,
   },
   modalOverlay: {
     flex: 1,
@@ -217,8 +213,8 @@ const styles = StyleSheet.create({
   modalSheet: {
     backgroundColor: colors.surface,
     padding: spacing.base,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
+    borderTopLeftRadius: radius.card,
+    borderTopRightRadius: radius.card,
   },
   doneBtn: {
     alignSelf: 'flex-end',
@@ -231,6 +227,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sans,
     fontSize: typography.button.fontSize,
     fontWeight: '600',
-    color: colors.primary,
+    color: colors.ink,
   },
 });

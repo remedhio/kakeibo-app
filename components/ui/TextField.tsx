@@ -1,5 +1,5 @@
 import { StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
-import { colors, fonts, radius, spacing, typography } from '@/constants/theme';
+import { colors, fonts, layout, radius, spacing, typography } from '@/constants/theme';
 
 type Props = TextInputProps & {
   label?: string;
@@ -13,7 +13,7 @@ export function TextField({ label, error, invalid, style, ...props }: Props) {
     <View style={styles.wrap}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
       <TextInput
-        placeholderTextColor={colors.mutedSoft}
+        placeholderTextColor={colors.muted}
         style={[styles.input, error || invalid ? styles.inputError : null, style]}
         {...props}
       />
@@ -23,22 +23,22 @@ export function TextField({ label, error, invalid, style, ...props }: Props) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: spacing.xxs },
+  wrap: { gap: 6 },
   label: {
     fontFamily: fonts.sans,
-    fontSize: typography.caption.fontSize,
-    fontWeight: '600',
-    color: colors.body,
+    fontSize: typography.label.fontSize,
+    fontWeight: typography.label.fontWeight,
+    color: colors.ink,
   },
   input: {
     borderWidth: 1,
-    borderColor: colors.hairline,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.base,
+    borderColor: colors.inputLine,
+    borderRadius: radius.control,
+    paddingHorizontal: spacing.sm,
     paddingVertical: spacing.sm,
-    height: 44,
+    minHeight: layout.touchTarget,
     fontFamily: fonts.sans,
-    fontSize: typography.bodyMd.fontSize,
+    fontSize: typography.input.fontSize,
     backgroundColor: colors.surface,
     color: colors.ink,
   },

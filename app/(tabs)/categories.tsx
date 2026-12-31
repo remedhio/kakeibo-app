@@ -248,7 +248,7 @@ export default function CategoriesScreen() {
         contentContainerStyle={styles.list}
         ListHeaderComponent={
           <View style={styles.headerBlock}>
-            <Text style={[styles.title, compact && styles.titleCompact]}>カテゴリ管理</Text>
+            <Text style={styles.title}>カテゴリ管理</Text>
             <View style={[styles.form, compact && styles.formCompact]}>
               <TextField label="名前" value={name} onChangeText={setName} placeholder="カテゴリ名" invalid={shownError?.field === 'name'} />
               <TypeToggle
@@ -363,20 +363,15 @@ const styles = StyleSheet.create({
   headerBlock: { gap: spacing.base, marginBottom: spacing.base },
   title: {
     fontFamily: fonts.sans,
-    fontSize: typography.displayMd.fontSize,
-    fontWeight: typography.displayMd.fontWeight,
-    letterSpacing: typography.displayMd.letterSpacing,
+    fontSize: typography.title.fontSize,
+    fontWeight: typography.title.fontWeight,
     color: colors.ink,
-  },
-  titleCompact: {
-    fontSize: typography.displaySm.fontSize,
-    letterSpacing: typography.displaySm.letterSpacing,
   },
   form: {
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: colors.hairline,
+    borderColor: colors.line,
     padding: spacing.lg,
     gap: spacing.base,
   },
@@ -393,8 +388,8 @@ const styles = StyleSheet.create({
   listHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   sectionTitle: {
     fontFamily: fonts.sans,
-    fontSize: typography.titleMd.fontSize,
-    fontWeight: typography.titleMd.fontWeight,
+    fontSize: typography.section.fontSize,
+    fontWeight: typography.section.fontWeight,
     color: colors.ink,
   },
   row: {
@@ -402,9 +397,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: colors.hairline,
+    borderColor: colors.line,
     padding: spacing.base,
   },
   rowCompact: {
@@ -412,10 +407,10 @@ const styles = StyleSheet.create({
     alignItems: 'stretch',
     gap: spacing.sm,
   },
-  parentRow: { backgroundColor: colors.canvasSoft },
+  parentRow: { backgroundColor: colors.group },
   rowName: {
     fontFamily: fonts.sans,
-    fontSize: typography.titleSm.fontSize,
+    fontSize: typography.item.fontSize,
     fontWeight: '600',
     color: colors.ink,
   },
@@ -425,7 +420,7 @@ const styles = StyleSheet.create({
     color: colors.body,
     marginTop: 2,
   },
-  locked: { fontFamily: fonts.sans, fontSize: typography.caption.fontSize, color: colors.mutedSoft },
+  locked: { fontFamily: fonts.sans, fontSize: typography.caption.fontSize, color: colors.muted },
   rowActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' },
   rowActionsCompact: { justifyContent: 'flex-start' },
   iconBtn: { paddingVertical: 10, paddingHorizontal: 12, minHeight: layout.touchTarget },

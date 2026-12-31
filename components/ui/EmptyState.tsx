@@ -6,7 +6,7 @@ import { Button } from './Button';
 export function LoadingState({ message = '読み込み中...' }: { message?: string }) {
   return (
     <View style={styles.center}>
-      <ActivityIndicator size="large" color={colors.primary} />
+      <ActivityIndicator size="large" color={colors.muted} />
       <Text style={styles.message}>{message}</Text>
     </View>
   );
@@ -62,15 +62,14 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: fonts.sans,
-    fontSize: typography.displaySm.fontSize,
-    fontWeight: typography.displaySm.fontWeight,
-    letterSpacing: typography.displaySm.letterSpacing,
+    fontSize: typography.title.fontSize,
+    fontWeight: typography.title.fontWeight,
     color: colors.ink,
     textAlign: 'center',
   },
   message: {
     fontFamily: fonts.sans,
-    fontSize: typography.bodyMd.fontSize,
+    fontSize: typography.body.fontSize,
     color: colors.body,
     textAlign: 'center',
   },

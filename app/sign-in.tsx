@@ -4,13 +4,11 @@ import { Button, Notice, Screen, TextField } from '@/components/ui';
 import { colors, fonts, spacing, typography } from '@/constants/theme';
 import { LOGIN_ERROR_MESSAGE, RESET_EMAIL_SENT_MESSAGE, isValidEmail } from '@/lib/auth';
 import { useAuth } from '@/providers/AuthProvider';
-import { useIsCompact } from '@/hooks/useIsCompact';
 
 type Message = { tone: 'error' | 'success'; text: string; invalid?: 'email' | 'password' };
 
 export default function SignInScreen() {
   const { signIn, requestPasswordReset, loading } = useAuth();
-  const compact = useIsCompact();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -65,9 +63,7 @@ export default function SignInScreen() {
   return (
     <Screen>
       <View style={styles.panel}>
-        <Text style={[styles.brand, compact && styles.brandCompact]}>
-          <Text style={styles.brandAccent}>家計簿</Text>
-        </Text>
+        <Text style={styles.brand}>家計簿</Text>
         <Text style={styles.subtitle}>アカウントにサインイン</Text>
         <TextField
           label="メールアドレス"
@@ -114,22 +110,14 @@ const styles = StyleSheet.create({
   },
   brand: {
     fontFamily: fonts.sans,
-    fontSize: typography.displayLg.fontSize,
-    fontWeight: typography.displayLg.fontWeight,
-    letterSpacing: typography.displayLg.letterSpacing,
+    fontSize: typography.figure.fontSize,
+    fontWeight: typography.figure.fontWeight,
+    letterSpacing: typography.figure.letterSpacing,
     color: colors.ink,
-  },
-  brandCompact: {
-    fontSize: 32,
-    letterSpacing: -0.5,
-  },
-  brandAccent: {
-    color: colors.primary,
-    fontWeight: '400',
   },
   subtitle: {
     fontFamily: fonts.sans,
-    fontSize: typography.bodyMd.fontSize,
+    fontSize: typography.body.fontSize,
     color: colors.body,
     marginBottom: spacing.xs,
   },

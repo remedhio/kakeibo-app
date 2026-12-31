@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, fonts, radius, spacing, typography } from '@/constants/theme';
+import { colors, fonts, numeric, radius, spacing, typography } from '@/constants/theme';
 import { formatCurrency } from '@/lib/format';
 import { useIsCompact } from '@/hooks/useIsCompact';
 
@@ -38,7 +38,7 @@ export function SummaryCards({ income, expense, balance }: Props) {
           style={[
             styles.amount,
             compact && styles.amountCompact,
-            { color: bal >= 0 ? colors.income : colors.expense },
+            { color: colors.ink },
           ]}
           numberOfLines={1}
           adjustsFontSizeToFit>
@@ -56,9 +56,9 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: colors.hairline,
+    borderColor: colors.line,
     padding: spacing.base,
     gap: spacing.xxs,
   },
@@ -68,16 +68,13 @@ const styles = StyleSheet.create({
   },
   label: {
     fontFamily: fonts.sans,
-    fontSize: typography.captionUpper.fontSize,
-    letterSpacing: typography.captionUpper.letterSpacing,
-    textTransform: 'uppercase',
-    color: colors.muted,
-    fontWeight: '600',
+    fontSize: typography.caption.fontSize,
+    color: colors.body,
   },
   amount: {
-    fontFamily: fonts.mono,
-    fontSize: typography.titleSm.fontSize,
-    fontWeight: '500',
+    ...numeric,
+    fontSize: typography.item.fontSize,
+    fontWeight: '600',
   },
   amountCompact: {
     fontSize: 13,

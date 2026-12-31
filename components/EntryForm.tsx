@@ -221,17 +221,16 @@ export function EntryForm({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: colors.hairline,
+    borderColor: colors.line,
     padding: spacing.lg,
     gap: spacing.base,
   },
   title: {
     fontFamily: fonts.sans,
-    fontSize: typography.displaySm.fontSize,
-    fontWeight: typography.displaySm.fontWeight,
-    letterSpacing: typography.displaySm.letterSpacing,
+    fontSize: typography.title.fontSize,
+    fontWeight: typography.title.fontWeight,
     color: colors.ink,
   },
   section: { gap: spacing.xs },

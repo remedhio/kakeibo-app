@@ -5,13 +5,11 @@ import { Button, Notice, Screen, TextField } from '@/components/ui';
 import { colors, fonts, spacing, typography } from '@/constants/theme';
 import { MIN_PASSWORD_LENGTH, validatePassword } from '@/lib/auth';
 import { useAuth } from '@/providers/AuthProvider';
-import { useIsCompact } from '@/hooks/useIsCompact';
 
 type FormError = { text: string; invalid?: 'password' | 'confirm' };
 
 export default function ResetPasswordScreen() {
   const { updatePassword, passwordRecovery, session, loading, signOut } = useAuth();
-  const compact = useIsCompact();
   const router = useRouter();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -55,9 +53,7 @@ export default function ResetPasswordScreen() {
   return (
     <Screen>
       <View style={styles.panel}>
-        <Text style={[styles.brand, compact && styles.brandCompact]}>
-          <Text style={styles.brandAccent}>家計簿</Text>
-        </Text>
+        <Text style={styles.brand}>家計簿</Text>
         <Text style={styles.subtitle}>新しいパスワードを設定</Text>
         {!canReset && !loading ? (
           <Text style={styles.hint}>
@@ -109,28 +105,20 @@ const styles = StyleSheet.create({
   },
   brand: {
     fontFamily: fonts.sans,
-    fontSize: typography.displayLg.fontSize,
-    fontWeight: typography.displayLg.fontWeight,
-    letterSpacing: typography.displayLg.letterSpacing,
+    fontSize: typography.figure.fontSize,
+    fontWeight: typography.figure.fontWeight,
+    letterSpacing: typography.figure.letterSpacing,
     color: colors.ink,
-  },
-  brandCompact: {
-    fontSize: 32,
-    letterSpacing: -0.5,
-  },
-  brandAccent: {
-    color: colors.primary,
-    fontWeight: '400',
   },
   subtitle: {
     fontFamily: fonts.sans,
-    fontSize: typography.bodyMd.fontSize,
+    fontSize: typography.body.fontSize,
     color: colors.body,
     marginBottom: spacing.xs,
   },
   hint: {
     fontFamily: fonts.sans,
-    fontSize: typography.bodyMd.fontSize,
+    fontSize: typography.body.fontSize,
     color: colors.body,
     lineHeight: 22,
   },
