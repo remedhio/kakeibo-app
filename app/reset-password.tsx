@@ -18,7 +18,8 @@ export default function ResetPasswordScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<FormError | null>(null);
 
-  const canReset = passwordRecovery || !!session;
+  // ログイン中というだけでは変更させない。更新の直後、次の画面へ移るまでは入力欄を残す
+  const canReset = passwordRecovery || submitting;
 
   const onSubmit = async () => {
     const passwordError = validatePassword(password);
@@ -34,10 +35,9 @@ export default function ResetPasswordScreen() {
     setSubmitting(true);
     try {
       await updatePassword(password);
-      router.replace({ pathname: '/(tabs)/add', params: { notice: 'password-updated' } });
+      router.replace('/(tabs)/add');
     } catch (e) {
       setError({ text: (e as Error).message });
-    } finally {
       setSubmitting(false);
     }
   };

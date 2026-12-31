@@ -75,6 +75,10 @@
 
 新規セットアップ（空の DB に `schema.sql` だけ実行した場合）は不要です。`schema.sql` に UNIQUE 制約と RPC が含まれます。
 
+### 3-3b. 既存プロジェクトで、参照するカテゴリを本人のものに限る
+
+`supabase/migrations/20261231150000_require_own_category_refs.sql` を実行します。何度実行しても同じ結果で、既存のデータは変わりません。新規セットアップでは `schema.sql` に含まれるので不要です。
+
 ### 3-4. 実行結果の確認
 
 - 成功すると「Success. No rows returned」と表示されます

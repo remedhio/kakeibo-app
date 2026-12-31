@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { router } from 'expo-router';
 import { EntryForm, EntryFormValues, FormCategory } from '@/components/EntryForm';
 import { Button, ErrorState, LoadingState, Notice, Screen } from '@/components/ui';
 import { colors, fonts, radius, spacing, typography } from '@/constants/theme';
@@ -15,23 +15,13 @@ import { useAuth } from '@/providers/AuthProvider';
 const PASSWORD_UPDATED_MESSAGE = 'パスワードを更新しました。新しいパスワードでログインできます。';
 
 export default function AddEntryScreen() {
-  const { session } = useAuth();
+  const { session, passwordUpdated, dismissPasswordUpdated } = useAuth();
   const queryClient = useQueryClient();
   const scrollRef = useRef<ScrollView>(null);
   // ボタンが無効になる前の素早い2回押しで、二重に登録しないため
   const savingRef = useRef(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [formKey, setFormKey] = useState(0);
-
-  // パスワード再設定のあとは、この画面へ移ってから結果を知らせる
-  const navigation = useNavigation<{ setParams: (params: { notice?: string }) => void }>();
-  const { notice } = useLocalSearchParams<{ notice?: string }>();
-  const [passwordUpdated, setPasswordUpdated] = useState(false);
-  useEffect(() => {
-    if (notice !== 'password-updated') return;
-    setPasswordUpdated(true);
-    navigation.setParams({ notice: undefined });
-  }, [notice, navigation]);
 
   useEffect(() => {
     if (!successMessage) return;
@@ -75,7 +65,7 @@ export default function AddEntryScreen() {
       return '記録を追加しました';
     },
     onSuccess: (message) => {
-      setPasswordUpdated(false);
+      dismissPasswordUpdated();
       setSuccessMessage(message);
       setFormKey((k) => k + 1);
       scrollRef.current?.scrollTo({ y: 0, animated: false });

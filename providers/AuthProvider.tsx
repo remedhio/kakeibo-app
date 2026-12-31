@@ -3,11 +3,16 @@ import type { Session, User } from '@supabase/supabase-js';
 
 import { LOGIN_ERROR_MESSAGE, PasswordResetResult, authRedirectUrl } from '@/lib/auth';
 import { failureMessage, isNetworkError } from '@/lib/errors';
+import { currentResetCode } from '@/lib/resetLink';
 import { supabase } from '@/lib/supabaseClient';
 
 type AuthContextValue = {
   loading: boolean;
+  /** 再設定メールのリンクから開いた状態。このときだけ新しいパスワードを決められる */
   passwordRecovery: boolean;
+  /** パスワードを更新した直後。次の画面で知らせる */
+  passwordUpdated: boolean;
+  dismissPasswordUpdated: () => void;
   session: Session | null;
   user: User | null;
   signIn: (params: { email: string; password: string }) => Promise<void>;
@@ -29,10 +34,18 @@ function isInvalidSessionError(error: { status?: number; message?: string } | nu
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [passwordRecovery, setPasswordRecovery] = useState(false);
+  const [passwordUpdated, setPasswordUpdated] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
 
   useEffect(() => {
     const init = async () => {
+      const resetCode = currentResetCode();
+      if (resetCode) {
+        // 失敗したとき（期限切れなど）は、今のログインを残したまま続ける
+        const { error: resetError } = await supabase.auth.exchangeCodeForSession(resetCode);
+        if (!resetError) setPasswordRecovery(true);
+      }
+
       const { data, error } = await supabase.auth.getSession();
       if (error || !data.session) {
         setSession(null);
@@ -82,6 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut();
     setPasswordRecovery(false);
+    setPasswordUpdated(false);
     if (error) throw new Error(failureMessage('ログアウトに失敗しました', error));
   }, []);
 
@@ -105,12 +119,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       );
     }
     setPasswordRecovery(false);
+    setPasswordUpdated(true);
   }, []);
+
+  const dismissPasswordUpdated = useCallback(() => setPasswordUpdated(false), []);
 
   const value = useMemo<AuthContextValue>(
     () => ({
       loading,
       passwordRecovery,
+      passwordUpdated,
+      dismissPasswordUpdated,
       session,
       user: session?.user ?? null,
       signIn,
@@ -118,7 +137,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       requestPasswordReset,
       updatePassword,
     }),
-    [loading, passwordRecovery, session, signIn, signOut, requestPasswordReset, updatePassword]
+    [
+      loading,
+      passwordRecovery,
+      passwordUpdated,
+      dismissPasswordUpdated,
+      session,
+      signIn,
+      signOut,
+      requestPasswordReset,
+      updatePassword,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
