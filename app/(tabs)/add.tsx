@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useLocalSearchParams, useNavigation } from 'expo-router';
 import { EntryForm, EntryFormValues } from '@/components/EntryForm';
 import { ErrorState, LoadingState, Notice, Screen } from '@/components/ui';
 import { useCategories } from '@/hooks/useCategories';
@@ -14,7 +13,7 @@ const TITLE = '記録を追加';
 const PASSWORD_UPDATED_MESSAGE = 'パスワードを更新しました。新しいパスワードでログインできます。';
 
 export default function AddEntryScreen() {
-  const { session } = useAuth();
+  const { session, passwordUpdated, dismissPasswordUpdated } = useAuth();
   const queryClient = useQueryClient();
   // ボタンが無効になる前の素早い2回押しで、二重に登録しないため
   const savingRef = useRef(false);
@@ -22,16 +21,6 @@ export default function AddEntryScreen() {
   const [formKey, setFormKey] = useState(0);
   // 続けて記録しやすいように、保存したあとも日付と、開いていた親カテゴリは残す
   const [initial, setInitial] = useState<Partial<EntryFormValues>>();
-
-  // パスワード再設定のあとは、この画面へ移ってから結果を知らせる
-  const navigation = useNavigation<{ setParams: (params: { notice?: string }) => void }>();
-  const { notice } = useLocalSearchParams<{ notice?: string }>();
-  const [passwordUpdated, setPasswordUpdated] = useState(false);
-  useEffect(() => {
-    if (notice !== 'password-updated') return;
-    setPasswordUpdated(true);
-    navigation.setParams({ notice: undefined });
-  }, [notice, navigation]);
 
   useEffect(() => {
     if (!successMessage) return;
@@ -73,7 +62,7 @@ export default function AddEntryScreen() {
       return `${saved}保存しました`;
     },
     onSuccess: (message, { type, selectedParentId, selectedDate }) => {
-      setPasswordUpdated(false);
+      dismissPasswordUpdated();
       setSuccessMessage(message);
       setInitial({ type, selectedParentId, selectedDate });
       setFormKey((k) => k + 1);

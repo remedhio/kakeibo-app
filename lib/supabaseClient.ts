@@ -11,7 +11,9 @@ export const supabase = createClient(supabaseUrl ?? '', supabaseAnonKey ?? '', {
   auth: {
     autoRefreshToken: true,
     persistSession: true,
-    detectSessionInUrl: true,
+    // どの画面のURLからも認証情報を読むと、細工したリンクで保存済みのログインが消える。
+    // 再設定メールのコードだけを AuthProvider で受け取る
+    detectSessionInUrl: false,
     flowType: 'pkce',
   },
 });
