@@ -130,18 +130,18 @@ export default function AddEntryScreen() {
 const styles = StyleSheet.create({
   scroll: { gap: spacing.base, paddingBottom: spacing.xxl },
   success: {
-    backgroundColor: colors.successBg,
-    borderRadius: radius.lg,
+    backgroundColor: colors.group,
+    borderRadius: radius.card,
     padding: spacing.base,
     gap: spacing.xs,
     borderWidth: 1,
-    borderColor: colors.hairline,
+    borderColor: colors.line,
   },
   successText: {
     fontFamily: fonts.sans,
     color: colors.success,
     fontWeight: '600',
-    fontSize: typography.bodyMd.fontSize,
+    fontSize: typography.body.fontSize,
   },
   successActions: { flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' },
   successBtn: { minWidth: 140 },

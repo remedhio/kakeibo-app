@@ -16,7 +16,7 @@ import {
   Screen,
   SummaryCards,
 } from '@/components/ui';
-import { colors, fonts, layout, radius, spacing, typography } from '@/constants/theme';
+import { colors, fonts, layout, numeric, radius, spacing, typography } from '@/constants/theme';
 import { loadUserCategories } from '@/lib/categories';
 import { failureMessage } from '@/lib/errors';
 import {
@@ -243,7 +243,7 @@ export default function EntriesScreen() {
         contentContainerStyle={styles.list}
         ListHeaderComponent={
           <View style={styles.headerBlock}>
-            <Text style={[styles.title, compact && styles.titleCompact]}>収支記録</Text>
+            <Text style={styles.title}>収支記録</Text>
             <MonthPicker
               value={filterMonth}
               label={formatMonth(filterMonth)}
@@ -255,8 +255,8 @@ export default function EntriesScreen() {
 
             <ChipScrollRow>
               <Chip label="すべて" selected={filterType === 'all'} onPress={() => setFilterType('all')} />
-              <Chip label="収入" selected={filterType === 'income'} tone="income" onPress={() => setFilterType('income')} />
-              <Chip label="支出" selected={filterType === 'expense'} tone="expense" onPress={() => setFilterType('expense')} />
+              <Chip label="収入" selected={filterType === 'income'} onPress={() => setFilterType('income')} />
+              <Chip label="支出" selected={filterType === 'expense'} onPress={() => setFilterType('expense')} />
             </ChipScrollRow>
 
             {filterType !== 'all' ? (
@@ -324,7 +324,7 @@ export default function EntriesScreen() {
             <View style={[styles.entryRight, compact && styles.entryRightCompact]}>
               <Text
                 style={{
-                  fontFamily: fonts.mono,
+                  ...numeric,
                   color: item.type === 'income' ? colors.income : colors.expense,
                   fontWeight: '600',
                   fontSize: compact ? 14 : 16,
@@ -405,7 +405,7 @@ export default function EntriesScreen() {
                 labelColor: () => colors.muted,
                 decimalPlaces: 0,
               }}
-              style={{ borderRadius: radius.md }}
+              style={{ borderRadius: radius.control }}
             />
             {monthlyCategoryData.map((d) => (
               <View key={d.month} style={styles.graphRow}>
@@ -431,7 +431,7 @@ export default function EntriesScreen() {
               </View>
               <Text
                 style={{
-                  fontFamily: fonts.mono,
+                  ...numeric,
                   fontWeight: '600',
                   color: e.type === 'income' ? colors.income : colors.expense,
                 }}>
@@ -452,26 +452,21 @@ const styles = StyleSheet.create({
   headerBlock: { gap: spacing.base, marginBottom: spacing.base },
   title: {
     fontFamily: fonts.sans,
-    fontSize: typography.displayMd.fontSize,
-    fontWeight: typography.displayMd.fontWeight,
-    letterSpacing: typography.displayMd.letterSpacing,
+    fontSize: typography.title.fontSize,
+    fontWeight: typography.title.fontWeight,
     color: colors.ink,
-  },
-  titleCompact: {
-    fontSize: typography.displaySm.fontSize,
-    letterSpacing: typography.displaySm.letterSpacing,
   },
   sectionTitle: {
     fontFamily: fonts.sans,
-    fontSize: typography.titleMd.fontSize,
-    fontWeight: typography.titleMd.fontWeight,
+    fontSize: typography.section.fontSize,
+    fontWeight: typography.section.fontWeight,
     color: colors.ink,
   },
   childTotals: {
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: colors.hairline,
+    borderColor: colors.line,
     padding: spacing.base,
     gap: spacing.xs,
   },
@@ -483,24 +478,24 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xxs,
   },
   childName: { fontFamily: fonts.sans, color: colors.ink, flex: 1, minWidth: 0 },
-  childAmount: { fontFamily: fonts.mono, fontWeight: '500', color: colors.ink },
+  childAmount: { ...numeric, fontWeight: '500', color: colors.ink },
   entryCard: {
     flexDirection: 'row',
     gap: spacing.base,
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: colors.hairline,
+    borderColor: colors.line,
     padding: spacing.base,
   },
   entryCardCompact: {
     flexDirection: 'column',
     gap: spacing.sm,
   },
-  entryDate: { fontFamily: fonts.mono, fontSize: typography.caption.fontSize, color: colors.muted },
+  entryDate: { ...numeric, fontSize: typography.caption.fontSize, color: colors.muted },
   entryCat: {
     fontFamily: fonts.sans,
-    fontSize: typography.titleSm.fontSize,
+    fontSize: typography.item.fontSize,
     fontWeight: '600',
     color: colors.ink,
   },
@@ -513,18 +508,18 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   entryActions: { flexDirection: 'row', gap: 8 },
-  smallBtn: { paddingVertical: 10, paddingHorizontal: 14, minHeight: 40 },
+  smallBtn: { paddingHorizontal: 14 },
   graphRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingVertical: spacing.sm,
     borderBottomWidth: 1,
-    borderBottomColor: colors.hairline,
+    borderBottomColor: colors.line,
     gap: spacing.base,
     minHeight: 48,
   },
   muted: { fontFamily: fonts.sans, color: colors.body, fontSize: typography.bodySm.fontSize },
-  monoText: { fontFamily: fonts.mono, color: colors.ink },
-  monoStrong: { fontFamily: fonts.mono, fontWeight: '600', color: colors.ink },
+  monoText: { ...numeric, color: colors.ink },
+  monoStrong: { ...numeric, fontWeight: '600', color: colors.ink },
 });

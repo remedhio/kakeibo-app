@@ -1,4 +1,5 @@
 export { Button } from './Button';
+export { Icon } from './Icon';
 export { TextField } from './TextField';
 export { Chip, ChipScrollRow, TypeToggle } from './Chip';
 export { DateField, MonthPicker } from './DateField';

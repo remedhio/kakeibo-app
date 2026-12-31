@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { colors, fonts, layout, radius, spacing, typography } from '@/constants/theme';
 import { useIsCompact } from '@/hooks/useIsCompact';
+import { Icon } from './Icon';
 
 type Props = {
   visible: boolean;
@@ -17,7 +18,7 @@ export function ModalSheet({ visible, title, onClose, children }: Props) {
       <View style={[styles.overlay, compact && styles.overlayCompact]}>
         <View style={[styles.sheet, compact && styles.sheetCompact]}>
           <View style={styles.header}>
-            <Text style={[styles.title, compact && styles.titleCompact]} numberOfLines={2}>
+            <Text style={styles.title} numberOfLines={2}>
               {title}
             </Text>
             <TouchableOpacity
@@ -26,7 +27,7 @@ export function ModalSheet({ visible, title, onClose, children }: Props) {
               style={styles.closeBtn}
               accessibilityRole="button"
               accessibilityLabel="閉じる">
-              <Text style={styles.close}>×</Text>
+              <Icon name="close" />
             </TouchableOpacity>
           </View>
           <ScrollView
@@ -50,7 +51,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   overlayCompact: {
-    padding: spacing.xs,
+    padding: 0,
     justifyContent: 'flex-end',
   },
   sheet: {
@@ -58,9 +59,7 @@ const styles = StyleSheet.create({
     maxWidth: 560,
     maxHeight: '85%',
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.hairline,
+    borderRadius: radius.card,
     overflow: 'hidden',
   },
   sheetCompact: {
@@ -76,31 +75,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.base,
     paddingVertical: spacing.sm,
     borderBottomWidth: 1,
-    borderBottomColor: colors.hairline,
+    borderBottomColor: colors.line,
     minHeight: layout.touchTarget + 8,
   },
   title: {
     fontFamily: fonts.sans,
-    fontSize: typography.displaySm.fontSize,
-    fontWeight: typography.displaySm.fontWeight,
-    letterSpacing: typography.displaySm.letterSpacing,
+    fontSize: typography.title.fontSize,
+    fontWeight: typography.title.fontWeight,
     color: colors.ink,
     flex: 1,
-  },
-  titleCompact: {
-    fontSize: typography.titleMd.fontSize,
-    letterSpacing: 0,
   },
   closeBtn: {
     width: layout.touchTarget,
     height: layout.touchTarget,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  close: {
-    fontSize: 28,
-    color: colors.muted,
-    lineHeight: 28,
   },
   body: { flexGrow: 0 },
   bodyContent: { padding: spacing.base, gap: spacing.base, paddingBottom: spacing.xl },

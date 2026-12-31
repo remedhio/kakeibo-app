@@ -2,6 +2,7 @@ import { createElement, type CSSProperties } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { colors, fonts, layout, radius, spacing, typography } from '@/constants/theme';
 import { toISODate, toMonthValue, parseMonthValue } from '@/lib/format';
+import { Icon } from './Icon';
 
 export type DateFieldProps = {
   label?: string;
@@ -40,7 +41,7 @@ export function MonthPicker({ value, onChange, onPrev, onNext, label }: MonthPic
     <View style={styles.monthRow}>
       {onPrev ? (
         <TouchableOpacity onPress={onPrev} hitSlop={8} style={styles.navBtn} accessibilityRole="button" accessibilityLabel="前の月">
-          <Text style={styles.nav}>‹</Text>
+          <Icon name="chevronLeft" />
         </TouchableOpacity>
       ) : null}
       <View style={styles.monthCenter}>
@@ -57,7 +58,7 @@ export function MonthPicker({ value, onChange, onPrev, onNext, label }: MonthPic
       </View>
       {onNext ? (
         <TouchableOpacity onPress={onNext} hitSlop={8} style={styles.navBtn} accessibilityRole="button" accessibilityLabel="次の月">
-          <Text style={styles.nav}>›</Text>
+          <Icon name="chevronRight" />
         </TouchableOpacity>
       ) : null}
     </View>
@@ -66,12 +67,13 @@ export function MonthPicker({ value, onChange, onPrev, onNext, label }: MonthPic
 
 const webInputStyle: CSSProperties = {
   width: '100%',
-  padding: '12px 16px',
-  minHeight: 44,
-  borderRadius: radius.md,
-  border: `1px solid ${colors.hairline}`,
-  fontSize: 16,
+  padding: `0 ${spacing.sm}px`,
+  minHeight: layout.touchTarget,
+  borderRadius: radius.control,
+  border: `1px solid ${colors.inputLine}`,
+  fontSize: typography.input.fontSize,
   fontFamily: fonts.sans,
+  fontVariantNumeric: 'tabular-nums',
   background: colors.surface,
   color: colors.ink,
   boxSizing: 'border-box',
@@ -82,16 +84,15 @@ const webMonthInputStyle: CSSProperties = {
   maxWidth: 200,
   width: '100%',
   textAlign: 'center',
-  fontFamily: fonts.mono,
 };
 
 const styles = StyleSheet.create({
-  wrap: { gap: spacing.xxs },
+  wrap: { gap: 6 },
   label: {
     fontFamily: fonts.sans,
-    fontSize: typography.caption.fontSize,
-    fontWeight: '600',
-    color: colors.body,
+    fontSize: typography.label.fontSize,
+    fontWeight: typography.label.fontWeight,
+    color: colors.ink,
   },
   monthRow: {
     flexDirection: 'row',
@@ -102,8 +103,8 @@ const styles = StyleSheet.create({
   monthCenter: { alignItems: 'center', gap: spacing.xxs, flex: 1, maxWidth: 240 },
   monthLabel: {
     fontFamily: fonts.sans,
-    fontSize: typography.titleMd.fontSize,
-    fontWeight: typography.titleMd.fontWeight,
+    fontSize: typography.section.fontSize,
+    fontWeight: typography.section.fontWeight,
     color: colors.ink,
   },
   navBtn: {
@@ -111,10 +112,5 @@ const styles = StyleSheet.create({
     height: layout.touchTarget,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  nav: {
-    fontSize: 28,
-    color: colors.ink,
-    lineHeight: 32,
   },
 });

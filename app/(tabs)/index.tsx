@@ -12,7 +12,7 @@ import {
   Screen,
   SummaryCards,
 } from '@/components/ui';
-import { colors, fonts, radius, spacing, typography } from '@/constants/theme';
+import { colors, fonts, numeric, radius, spacing, typography } from '@/constants/theme';
 import { formatCurrency, formatMonth, monthRange } from '@/lib/format';
 import { fetchDashboardEntries } from '@/lib/api/entries';
 import { queryKeys } from '@/lib/api/keys';
@@ -117,7 +117,7 @@ export default function DashboardScreen() {
   return (
     <Screen>
       <View style={styles.header}>
-        <Text style={[styles.title, compact && styles.titleCompact]}>ダッシュボード</Text>
+        <Text style={styles.title}>ダッシュボード</Text>
         <Button title="ログアウト" variant="ghost" onPress={onSignOut} style={{ paddingVertical: 6 }} />
       </View>
       <Notice message={signOutError} />
@@ -260,21 +260,16 @@ const styles = StyleSheet.create({
   },
   title: {
     fontFamily: fonts.sans,
-    fontSize: typography.displayMd.fontSize,
-    fontWeight: typography.displayMd.fontWeight,
-    letterSpacing: typography.displayMd.letterSpacing,
+    fontSize: typography.title.fontSize,
+    fontWeight: typography.title.fontWeight,
     color: colors.ink,
     flex: 1,
-  },
-  titleCompact: {
-    fontSize: typography.displaySm.fontSize,
-    letterSpacing: typography.displaySm.letterSpacing,
   },
   scroll: { gap: spacing.base, paddingBottom: spacing.xxl, paddingTop: spacing.sm },
   sectionTitle: {
     fontFamily: fonts.sans,
-    fontSize: typography.titleMd.fontSize,
-    fontWeight: typography.titleMd.fontWeight,
+    fontSize: typography.section.fontSize,
+    fontWeight: typography.section.fontWeight,
     color: colors.ink,
     marginTop: spacing.xs,
   },
@@ -290,9 +285,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: colors.hairline,
+    borderColor: colors.line,
     overflow: 'hidden',
   },
   cell: {
@@ -300,24 +295,24 @@ const styles = StyleSheet.create({
     minHeight: 56,
     padding: 3,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.hairline,
+    borderColor: colors.line,
     backgroundColor: colors.surface,
   },
   cellCompact: {
     minHeight: 52,
     padding: 2,
   },
-  cellActive: { backgroundColor: colors.canvasSoft },
+  cellActive: { backgroundColor: colors.group },
   cellDay: { fontSize: 12, color: colors.ink, fontWeight: '600' },
   cellDayCompact: { fontSize: 11 },
-  cellIncome: { fontFamily: fonts.mono, fontSize: 9, color: colors.income },
-  cellExpense: { fontFamily: fonts.mono, fontSize: 9, color: colors.expense },
+  cellIncome: { ...numeric, fontSize: 9, color: colors.income },
+  cellExpense: { ...numeric, fontSize: 9, color: colors.expense },
   cellAmountCompact: { fontSize: 8 },
   breakdown: {
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: colors.hairline,
+    borderColor: colors.line,
     padding: spacing.base,
     gap: spacing.xs,
   },
@@ -329,15 +324,15 @@ const styles = StyleSheet.create({
   },
   breakdownRow: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.base },
   breakdownName: { fontFamily: fonts.sans, color: colors.ink, flex: 1, minWidth: 0 },
-  breakdownAmount: { fontFamily: fonts.mono, fontWeight: '500' },
+  breakdownAmount: { ...numeric, fontWeight: '500' },
   dayRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: radius.card,
     borderWidth: 1,
-    borderColor: colors.hairline,
+    borderColor: colors.line,
     padding: spacing.base,
     gap: spacing.sm,
     minHeight: 48,
@@ -346,17 +341,17 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.sm,
   },
-  dayDate: { fontFamily: fonts.mono, color: colors.ink, fontWeight: '500', minWidth: 48 },
+  dayDate: { ...numeric, color: colors.ink, fontWeight: '500', minWidth: 48 },
   dayAmounts: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, minWidth: 0 },
   dayAmountsCompact: { flexDirection: 'column', alignItems: 'flex-end', gap: 2 },
-  dayAmount: { fontFamily: fonts.mono, fontSize: 13, fontWeight: '500' },
+  dayAmount: { ...numeric, fontSize: 13, fontWeight: '500' },
   entryRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.base,
     paddingVertical: spacing.sm,
     borderBottomWidth: 1,
-    borderBottomColor: colors.hairline,
+    borderBottomColor: colors.line,
     minHeight: 48,
   },
   entryCat: { fontFamily: fonts.sans, fontWeight: '600', color: colors.ink },

@@ -44,8 +44,8 @@ export function ConfirmDialog({
 const styles = StyleSheet.create({
   message: {
     fontFamily: fonts.sans,
-    fontSize: typography.bodyMd.fontSize,
-    lineHeight: typography.bodyMd.lineHeight,
+    fontSize: typography.body.fontSize,
+    lineHeight: typography.body.lineHeight,
     color: colors.body,
   },
   actions: { flexDirection: 'row', gap: spacing.xs },
