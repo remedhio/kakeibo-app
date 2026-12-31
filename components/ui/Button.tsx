@@ -1,6 +1,7 @@
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, ViewStyle } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, ViewStyle } from 'react-native';
 import { colors, fonts, layout, radius, typography } from '@/constants/theme';
 import { primaryButtonStyle } from './primaryButtonStyle';
+import { Tap } from './Tap';
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
@@ -17,20 +18,18 @@ export function Button({ title, onPress, variant = 'primary', disabled, loading,
   const isDisabled = disabled || loading;
   const textStyle = textStyles[variant];
   return (
-    <TouchableOpacity
+    <Tap
       style={[styles.base, styles[variant], isDisabled && styles.disabled, style]}
       onPress={onPress}
       disabled={isDisabled}
-      activeOpacity={0.85}
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      accessibilityState={{ disabled: isDisabled }}>
+      label={title}
+      aria-busy={loading}>
       {loading ? (
         <ActivityIndicator color={textStyle.color} />
       ) : (
         <Text style={[styles.text, textStyle]}>{title}</Text>
       )}
-    </TouchableOpacity>
+    </Tap>
   );
 }
 

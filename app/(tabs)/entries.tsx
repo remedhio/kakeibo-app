@@ -1,525 +1,319 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Dimensions, FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BarChart } from 'react-native-chart-kit';
-import { EntryForm, EntryFormValues, FormCategory } from '@/components/EntryForm';
+import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import {
-  Button,
-  Chip,
-  ChipScrollRow,
-  ConfirmDialog,
+  AppText,
   EmptyState,
   ErrorState,
+  Group,
+  GroupBody,
+  Icon,
   LoadingState,
-  ModalSheet,
-  MonthPicker,
+  MonthStepper,
   Screen,
-  SummaryCards,
+  Tap,
+  categoryLook,
+  rowDivider,
 } from '@/components/ui';
-import { colors, fonts, layout, numeric, radius, spacing, typography } from '@/constants/theme';
-import { loadUserCategories } from '@/lib/categories';
-import { failureMessage } from '@/lib/errors';
-import {
-  fillMissingMonths,
-  formatCurrency,
-  formatDate,
-  formatMonth,
-  monthRange,
-  sortParentCategories,
-  toISODate,
-} from '@/lib/format';
-import {
-  deleteEntry,
-  fetchCategoryMonthlyAmounts,
-  fetchEntriesForMonth,
-  updateEntry,
-} from '@/lib/api/entries';
-import { invalidateEntryData, queryKeys } from '@/lib/api/keys';
-import type { EntryRow } from '@/lib/api/types';
-import { useAuth } from '@/providers/AuthProvider';
-import { useIsCompact } from '@/hooks/useIsCompact';
+import { colors, layout, radius, spacing } from '@/constants/theme';
+import { useMonthEntries } from '@/hooks/useMonthEntries';
+import type { EntryRow, EntryType } from '@/lib/api/types';
+import { formatCurrency, formatDay, formatSigned, parseMonthValue, sortParentCategories } from '@/lib/format';
+import { UNCATEGORIZED, categoryResolver, groupByParent, netAmount, sumAmounts } from '@/lib/summary';
+import { trendParams } from '@/lib/trend';
 
-type Entry = EntryRow;
+type TypeFilter = 'all' | EntryType;
+/** 親カテゴリのid。null は未分類、undefined は絞り込みなし */
+type ParentFilter = string | null | undefined;
 
 export default function EntriesScreen() {
-  const { session } = useAuth();
-  const compact = useIsCompact();
-  const queryClient = useQueryClient();
-  const [filterType, setFilterType] = useState<'all' | 'income' | 'expense'>('all');
-  const [filterMonth, setFilterMonth] = useState(new Date());
-  const [selectedParentTab, setSelectedParentTab] = useState<string | null>(null);
-  const [editingEntry, setEditingEntry] = useState<Entry | null>(null);
-  const [deletingEntry, setDeletingEntry] = useState<Entry | null>(null);
-  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
-  const [selectedCategoryName, setSelectedCategoryName] = useState('');
-  const [showGraphModal, setShowGraphModal] = useState(false);
+  const [month, setMonth] = useState(new Date());
+  const [type, setType] = useState<TypeFilter>('all');
+  const [parentId, setParentId] = useState<ParentFilter>();
+  const [view, setView] = useState<'day' | 'category'>('day');
 
-  const { start, end } = monthRange(filterMonth);
-
-  const userId = session?.user?.id;
-  const {
-    data: categories = [],
-    isError: isCategoriesError,
-    refetch: refetchCategories,
-  } = useQuery<FormCategory[]>({
-    queryKey: queryKeys.categories(userId),
-    queryFn: async () => (await loadUserCategories(userId!)) as FormCategory[],
-    enabled: !!userId,
-  });
-
-  const {
-    data: entries = [],
-    isLoading,
-    isError,
-    refetch,
-  } = useQuery<Entry[]>({
-    queryKey: queryKeys.entries(userId, filterType, start),
-    queryFn: async () => fetchEntriesForMonth(userId!, start, end, filterType),
-    enabled: !!userId,
-  });
-
-  const {
-    data: monthlyCategoryData = [],
-    isLoading: isGraphLoading,
-    isError: isGraphError,
-    refetch: refetchGraph,
-  } = useQuery({
-    queryKey: queryKeys.categoryMonthlyData(userId, selectedCategoryId),
-    queryFn: async () => fetchCategoryMonthlyAmounts(userId!, selectedCategoryId!),
-    enabled: !!selectedCategoryId && !!userId,
-  });
-
+  // ホームの「記録を見る」からは、見ていた月のまま開く
+  const navigation = useNavigation<{ setParams: (params: { month?: string }) => void }>();
+  const params = useLocalSearchParams<{ month?: string }>();
   useEffect(() => {
-    setSelectedParentTab(null);
-  }, [filterType]);
+    if (!params.month) return;
+    setMonth(parseMonthValue(params.month));
+    navigation.setParams({ month: undefined });
+  }, [params.month, navigation]);
 
-  const expenseParents = useMemo(
-    () => sortParentCategories(categories.filter((c) => c.type === 'expense' && !c.parent_id), 'expense'),
-    [categories]
+  const { entries, categories, isLoading, isError, retry } = useMonthEntries(month);
+  const ready = !isLoading && !isError;
+
+  const resolve = categoryResolver(categories);
+  const parentGroups = type === 'all' ? [] : groupByParent(entries, categories, type);
+  const visible = entries.filter(
+    (e) =>
+      (type === 'all' || e.type === type) &&
+      (parentId === undefined || (resolve(e).parent?.id ?? null) === parentId)
   );
-  const incomeParents = useMemo(
-    () => sortParentCategories(categories.filter((c) => c.type === 'income' && !c.parent_id), 'income'),
-    [categories]
-  );
+  const categoryGroups = (['expense', 'income'] as const).flatMap((t) => groupByParent(visible, categories, t));
+  const days = [...new Set(visible.map((e) => e.happened_on))].sort().reverse();
 
-  const totalIncome = entries.filter((e) => e.type === 'income').reduce((s, e) => s + e.amount, 0);
-  const totalExpense = entries.filter((e) => e.type === 'expense').reduce((s, e) => s + e.amount, 0);
-
-  const parentTabs = filterType === 'income' ? incomeParents : filterType === 'expense' ? expenseParents : [];
-
-  const childIdSetForParent = useMemo(() => {
-    if (!selectedParentTab) return null;
-    return new Set(categories.filter((c) => c.parent_id === selectedParentTab).map((c) => c.id));
-  }, [categories, selectedParentTab]);
-
-  const filteredEntries = useMemo(() => {
-    if (!childIdSetForParent) return entries;
-    return entries.filter((e) => e.category_id && childIdSetForParent.has(e.category_id));
-  }, [entries, childIdSetForParent]);
-
-  const childTotals = useMemo(() => {
-    const sourceParents =
-      selectedParentTab
-        ? categories.filter((c) => c.parent_id === selectedParentTab)
-        : filterType === 'all'
-          ? categories.filter((c) => c.parent_id !== null)
-          : categories.filter((c) => c.type === filterType && c.parent_id !== null);
-
-    const map = new Map<string, number>();
-    const list = selectedParentTab ? filteredEntries : entries;
-    list.forEach((e) => {
-      if (!e.category_id) return;
-      map.set(e.category_id, (map.get(e.category_id) || 0) + e.amount);
-    });
-
-    return sourceParents
-      .map((c) => ({ id: c.id, name: c.name, amount: map.get(c.id) || 0, order: c.order ?? 0 }))
-      .filter((c) => c.amount > 0)
-      .sort((a, b) => a.order - b.order || b.amount - a.amount);
-  }, [categories, entries, filteredEntries, filterType, selectedParentTab]);
-
-  const parentTabAmounts = useMemo(() => {
-    return parentTabs.map((p) => {
-      const childIds = new Set(categories.filter((c) => c.parent_id === p.id).map((c) => c.id));
-      const amount = entries
-        .filter((e) => e.category_id && childIds.has(e.category_id))
-        .reduce((s, e) => s + e.amount, 0);
-      return { ...p, amount };
-    });
-  }, [parentTabs, categories, entries]);
-
-  const updateMutation = useMutation({
-    mutationFn: async ({ id, entry }: { id: string; entry: Record<string, unknown> }) => {
-      await updateEntry(session!.user.id, id, entry);
-    },
-    onSuccess: () => {
-      invalidateEntryData(queryClient);
-      setEditingEntry(null);
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: async (id: string) => {
-      await deleteEntry(session!.user.id, id);
-    },
-    onSuccess: () => {
-      invalidateEntryData(queryClient);
-      setDeletingEntry(null);
-    },
-  });
-
-  const onEditSubmit = (values: EntryFormValues) => {
-    if (!editingEntry) return;
-    updateMutation.mutate({
-      id: editingEntry.id,
-      entry: {
-        type: values.type,
-        amount: Number(values.amount),
-        happened_on: toISODate(values.selectedDate),
-        category_id: values.categoryId,
-        note: values.note.trim() || null,
-      },
-    });
+  const selectType = (next: TypeFilter) => {
+    setType(next);
+    setParentId(undefined);
   };
+  const openTrend = (categoryId: string) =>
+    router.navigate({ pathname: '/(tabs)/trend', params: trendParams(categoryId, month) });
 
-  const openEdit = (entry: Entry) => {
-    updateMutation.reset();
-    setEditingEntry(entry);
+  const segments: { value: TypeFilter; label: string; amount: number }[] = [
+    { value: 'all', label: 'すべて（差額）', amount: netAmount(entries) },
+    { value: 'expense', label: '支出', amount: sumAmounts(entries, 'expense') },
+    { value: 'income', label: '収入', amount: sumAmounts(entries, 'income') },
+  ];
+
+  // 絞り込んだまま月を変えると、その親カテゴリの記録がないことがある。選択中のボタンは残す
+  const parentChips = type === 'all' ? [] : [
+    { id: undefined as ParentFilter, name: 'すべて', amount: sumAmounts(entries, type) },
+    ...sortParentCategories(categories.filter((c) => c.type === type && c.parent_id === null), type)
+      .map((c) => ({ id: c.id as ParentFilter, name: c.name, amount: parentGroups.find((g) => g.id === c.id)?.total ?? 0 })),
+    ...(parentId === null || parentGroups.some((g) => g.id === null)
+      ? [{ id: null as ParentFilter, name: UNCATEGORIZED, amount: parentGroups.find((g) => g.id === null)?.total ?? 0 }]
+      : []),
+  ];
+
+  const renderEntry = (entry: EntryRow, index: number) => {
+    const { category, parent } = resolve(entry);
+    const name = category?.name ?? UNCATEGORIZED;
+    const amount = formatSigned(entry.type === 'income' ? entry.amount : -entry.amount);
+    return (
+      <View key={entry.id} style={[styles.row, rowDivider(index)]}>
+        {category ? (
+          <Tap label={`${name}の推移を見る`} onPress={() => openTrend(category.id)} style={styles.name}>
+            <Icon name={categoryLook(parent?.name).icon} size={18} color={colors.muted} />
+            <AppText variant="body" numberOfLines={1} style={styles.link}>
+              {name}
+            </AppText>
+          </Tap>
+        ) : (
+          <View style={styles.name}>
+            <Icon name={categoryLook().icon} size={18} color={colors.muted} />
+            <AppText variant="body">{name}</AppText>
+          </View>
+        )}
+        <Tap
+          label={`${name} ${amount} を編集`}
+          onPress={() => router.navigate({ pathname: '/(tabs)/edit', params: { id: entry.id } })}
+          style={styles.amount}>
+          <AppText variant="caption" color="muted" numberOfLines={2} style={styles.note}>
+            {entry.note}
+          </AppText>
+          <AppText variant="item" color={entry.type} style={styles.amountText}>
+            {amount}
+          </AppText>
+          <Icon name="chevronRight" size={14} color={colors.muted} />
+        </Tap>
+      </View>
+    );
   };
-
-  const openDelete = (entry: Entry) => {
-    deleteMutation.reset();
-    setDeletingEntry(entry);
-  };
-
-  const openGraph = (categoryId: string | null, name: string) => {
-    if (!categoryId) return;
-    setSelectedCategoryId(categoryId);
-    setSelectedCategoryName(name);
-    setShowGraphModal(true);
-  };
-
-  const graphColor = useMemo(() => {
-    const cat = categories.find((c) => c.id === selectedCategoryId);
-    return cat?.type === 'income' ? colors.income : colors.expense;
-  }, [categories, selectedCategoryId]);
-
-  const monthEntriesForCategory = useMemo(() => {
-    if (!selectedCategoryId) return [];
-    return filteredEntries.filter((e) => e.category_id === selectedCategoryId);
-  }, [filteredEntries, selectedCategoryId]);
-
-  const monthCategoryTotal = useMemo(
-    () => monthEntriesForCategory.reduce((s, e) => s + e.amount, 0),
-    [monthEntriesForCategory]
-  );
-
-  const editInitial = useMemo(() => {
-    if (!editingEntry) return undefined;
-    const cat = categories.find((c) => c.id === editingEntry.category_id);
-    return {
-      type: editingEntry.type,
-      amount: String(editingEntry.amount),
-      note: editingEntry.note ?? '',
-      categoryId: editingEntry.category_id,
-      selectedParentId: cat?.parent_id ?? editingEntry.categories?.parent_id ?? null,
-      selectedDate: new Date(editingEntry.happened_on + 'T00:00:00'),
-      isFixedExpense: false,
-    };
-  }, [editingEntry, categories]);
-
-  const shiftMonth = (delta: number) => {
-    setFilterMonth(new Date(filterMonth.getFullYear(), filterMonth.getMonth() + delta, 1));
-  };
-
-  const chartData = useMemo(() => fillMissingMonths(monthlyCategoryData), [monthlyCategoryData]);
-  const chartWidth = Math.min(Dimensions.get('window').width - (compact ? 32 : 64), 500);
 
   return (
-    <Screen>
-      <FlatList
-        data={filteredEntries}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.list}
-        ListHeaderComponent={
-          <View style={styles.headerBlock}>
-            <Text style={styles.title}>収支記録</Text>
-            <MonthPicker
-              value={filterMonth}
-              label={formatMonth(filterMonth)}
-              onChange={setFilterMonth}
-              onPrev={() => shiftMonth(-1)}
-              onNext={() => shiftMonth(1)}
-            />
-            <SummaryCards income={totalIncome} expense={totalExpense} />
+    <Screen title="収支記録" right={<MonthStepper value={month} onChange={setMonth} />}>
+      <View style={styles.segments}>
+        {segments.map((s) => {
+          const selected = s.value === type;
+          const amount = ready ? formatCurrency(s.amount) : '―';
+          return (
+            <Tap
+              key={s.value}
+              label={`${s.label} ${amount}`}
+              selected={selected}
+              onPress={() => selectType(s.value)}
+              style={[styles.segment, selected && styles.selected]}>
+              <AppText variant="caption" color="body" numberOfLines={1}>
+                {s.label}
+              </AppText>
+              <AppText variant="item" numberOfLines={1} style={styles.segmentAmount}>
+                {amount}
+              </AppText>
+            </Tap>
+          );
+        })}
+      </View>
 
-            <ChipScrollRow>
-              <Chip label="すべて" selected={filterType === 'all'} onPress={() => setFilterType('all')} />
-              <Chip label="収入" selected={filterType === 'income'} onPress={() => setFilterType('income')} />
-              <Chip label="支出" selected={filterType === 'expense'} onPress={() => setFilterType('expense')} />
-            </ChipScrollRow>
+      {isLoading ? <LoadingState /> : null}
+      {isError ? <ErrorState onRetry={retry} /> : null}
 
-            {filterType !== 'all' ? (
-              <ChipScrollRow>
-                <Chip
-                  label="すべて"
-                  selected={selectedParentTab === null}
-                  onPress={() => setSelectedParentTab(null)}
-                />
-                {parentTabAmounts.map((p) => (
-                  <Chip
-                    key={p.id}
-                    label={p.name}
-                    subtitle={formatCurrency(p.amount)}
-                    selected={selectedParentTab === p.id}
-                    onPress={() => setSelectedParentTab(p.id)}
-                  />
-                ))}
-              </ChipScrollRow>
-            ) : null}
+      {ready && type !== 'all' ? (
+        <View style={styles.chips}>
+          {parentChips.map((chip) => {
+            const selected = chip.id === parentId;
+            return (
+              <Tap
+                key={String(chip.id)}
+                label={`${chip.name} ${formatCurrency(chip.amount)}`}
+                selected={selected}
+                onPress={() => setParentId(chip.id)}
+                style={[styles.chip, selected && styles.chipSelected]}>
+                <AppText variant="label" style={styles.chipName}>
+                  {chip.name}
+                </AppText>
+                <AppText variant="caption" color="body">
+                  {formatCurrency(chip.amount)}
+                </AppText>
+              </Tap>
+            );
+          })}
+        </View>
+      ) : null}
 
-            {childTotals.length > 0 ? (
-              <View style={styles.childTotals}>
-                <Text style={styles.sectionTitle}>カテゴリ別合計</Text>
-                {childTotals.map((c) => (
-                  <TouchableOpacity
-                    key={c.id}
-                    style={styles.childRow}
-                    onPress={() => openGraph(c.id, c.name)}>
-                    <Text style={styles.childName}>{c.name}</Text>
-                    <Text style={styles.childAmount}>{formatCurrency(c.amount)}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            ) : null}
+      {ready ? (
+        <View style={styles.views}>
+          {([['day', '日付順'], ['category', 'カテゴリ別合計']] as const).map(([value, label]) => (
+            <Tap
+              key={value}
+              label={label}
+              selected={view === value}
+              onPress={() => setView(value)}
+              style={[styles.view, view === value && styles.selected]}>
+              <AppText variant="label">{label}</AppText>
+            </Tap>
+          ))}
+        </View>
+      ) : null}
 
-            <Text style={styles.sectionTitle}>記録一覧</Text>
-            {isLoading ? <LoadingState /> : null}
-            {isError || isCategoriesError ? (
-              <ErrorState
-                onRetry={() => {
-                  if (isError) refetch();
-                  if (isCategoriesError) refetchCategories();
-                }}
-              />
-            ) : null}
-          </View>
-        }
-        ListEmptyComponent={
-          !isLoading && !isError ? (
-            <EmptyState title="この条件の記録はありません" message="追加タブから記録を作成できます。" />
-          ) : null
-        }
-        renderItem={({ item }) => (
-          <View style={[styles.entryCard, compact && styles.entryCardCompact]}>
-            <View style={{ flex: 1, gap: 4, minWidth: 0 }}>
-              <Text style={styles.entryDate}>{formatDate(item.happened_on)}</Text>
-              <TouchableOpacity
-                onPress={() => openGraph(item.category_id, item.categories?.name || '未分類')}
-                hitSlop={8}>
-                <Text style={styles.entryCat}>{item.categories?.name || '未分類'}</Text>
-              </TouchableOpacity>
-              {item.note ? <Text style={styles.entryNote}>{item.note}</Text> : null}
-            </View>
-            <View style={[styles.entryRight, compact && styles.entryRightCompact]}>
-              <Text
-                style={{
-                  ...numeric,
-                  color: item.type === 'income' ? colors.income : colors.expense,
-                  fontWeight: '600',
-                  fontSize: compact ? 14 : 16,
-                }}>
-                {item.type === 'income' ? '+' : '-'}
-                {formatCurrency(item.amount)}
-              </Text>
-              <View style={styles.entryActions}>
-                <Button title="編集" variant="secondary" onPress={() => openEdit(item)} style={styles.smallBtn} />
-                <Button title="削除" variant="danger" onPress={() => openDelete(item)} style={styles.smallBtn} />
-              </View>
-            </View>
-          </View>
-        )}
-      />
+      {ready && visible.length === 0 ? (
+        <EmptyState title="この条件の記録はありません" message="追加タブから記録を作成できます。" />
+      ) : null}
 
-      <ModalSheet
-        visible={!!editingEntry}
-        title="記録を編集"
-        onClose={() => setEditingEntry(null)}>
-        {editingEntry ? (
-          <EntryForm
-            key={editingEntry.id}
-            categories={categories}
-            initial={editInitial}
-            allowFixedExpense={false}
-            submitLabel="更新"
-            loading={updateMutation.isPending}
-            submitError={
-              updateMutation.isError ? failureMessage('更新に失敗しました', updateMutation.error) : null
-            }
-            onSubmit={onEditSubmit}
-            onCancel={() => setEditingEntry(null)}
-          />
-        ) : null}
-      </ModalSheet>
+      {ready && view === 'day'
+        ? days.map((day) => {
+            const rows = visible.filter((e) => e.happened_on === day);
+            return (
+              <Group key={day} header={<GroupTitle title={formatDay(day)} total={rows.length > 1 ? netAmount(rows) : null} />}>
+                <GroupBody>{rows.map(renderEntry)}</GroupBody>
+              </Group>
+            );
+          })
+        : null}
 
-      <ConfirmDialog
-        visible={!!deletingEntry}
-        title="この記録を削除しますか？"
-        message={
-          deletingEntry
-            ? `${formatDate(deletingEntry.happened_on)}　${deletingEntry.categories?.name || '未分類'}　${formatCurrency(deletingEntry.amount)}`
-            : undefined
-        }
-        confirmLabel="削除"
-        loading={deleteMutation.isPending}
-        error={deleteMutation.isError ? failureMessage('削除に失敗しました', deleteMutation.error) : null}
-        onConfirm={() => deletingEntry && deleteMutation.mutate(deletingEntry.id)}
-        onCancel={() => setDeletingEntry(null)}
-      />
-
-      <ModalSheet
-        visible={showGraphModal}
-        title={selectedCategoryName}
-        onClose={() => setShowGraphModal(false)}>
-        <Text style={styles.sectionTitle}>月次推移</Text>
-        {isGraphLoading ? (
-          <LoadingState />
-        ) : isGraphError ? (
-          <ErrorState onRetry={() => refetchGraph()} />
-        ) : monthlyCategoryData.length > 0 ? (
-          <>
-            <BarChart
-              data={{
-                labels: chartData.map((d) => d.month.slice(5)),
-                datasets: [{ data: chartData.map((d) => d.amount) }],
-              }}
-              width={chartWidth}
-              height={220}
-              fromZero
-              yAxisLabel="¥"
-              yAxisSuffix=""
-              chartConfig={{
-                backgroundGradientFrom: colors.surface,
-                backgroundGradientTo: colors.surface,
-                color: () => graphColor,
-                labelColor: () => colors.muted,
-                decimalPlaces: 0,
-              }}
-              style={{ borderRadius: radius.control }}
-            />
-            {monthlyCategoryData.map((d) => (
-              <View key={d.month} style={styles.graphRow}>
-                <Text style={styles.monoText}>{d.month}</Text>
-                <Text style={styles.monoStrong}>{formatCurrency(d.amount)}</Text>
-              </View>
-            ))}
-          </>
-        ) : (
-          <Text style={styles.muted}>表示できるデータがありません</Text>
-        )}
-
-        <Text style={[styles.sectionTitle, { marginTop: spacing.base }]}>
-          {formatMonth(filterMonth)}の記録
-        </Text>
-        <Text style={styles.muted}>合計 {formatCurrency(monthCategoryTotal)}</Text>
-        {monthEntriesForCategory.length > 0 ? (
-          monthEntriesForCategory.map((e) => (
-            <View key={e.id} style={styles.graphRow}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={styles.monoStrong}>{formatDate(e.happened_on)}</Text>
-                {e.note ? <Text style={styles.muted}>{e.note}</Text> : null}
-              </View>
-              <Text
-                style={{
-                  ...numeric,
-                  fontWeight: '600',
-                  color: e.type === 'income' ? colors.income : colors.expense,
-                }}>
-                {formatCurrency(e.amount)}
-              </Text>
-            </View>
-          ))
-        ) : (
-          <Text style={styles.muted}>この月の記録はありません</Text>
-        )}
-      </ModalSheet>
+      {ready && view === 'category'
+        ? categoryGroups.map((group) => {
+            const sign = group.type === 'income' ? 1 : -1;
+            return (
+              <Group key={`${group.type}${group.id}`} header={<GroupTitle title={group.name} total={sign * group.total} />}>
+                <GroupBody>
+                  {group.children.map((child, index) => {
+                    const amount = formatSigned(sign * child.total);
+                    const content = (
+                      <>
+                        <Icon name={categoryLook(group.name).icon} size={18} color={colors.muted} />
+                        <AppText variant="body" numberOfLines={1} style={child.id ? styles.link : undefined}>
+                          {child.name}
+                        </AppText>
+                        <AppText variant="caption" color="muted" style={styles.count}>
+                          {child.count}件
+                        </AppText>
+                        <AppText variant="item" color={group.type} style={styles.amountText}>
+                          {amount}
+                        </AppText>
+                      </>
+                    );
+                    const { id } = child;
+                    return id ? (
+                      <Tap
+                        key={id}
+                        label={`${child.name} ${amount} の推移を見る`}
+                        onPress={() => openTrend(id)}
+                        style={[styles.row, styles.total, rowDivider(index)]}>
+                        {content}
+                        <Icon name="chevronRight" size={14} color={colors.muted} />
+                      </Tap>
+                    ) : (
+                      <View key="none" style={[styles.row, styles.total, { paddingRight: 22 }]}>
+                        {content}
+                      </View>
+                    );
+                  })}
+                </GroupBody>
+              </Group>
+            );
+          })
+        : null}
     </Screen>
   );
 }
 
+function GroupTitle({ title, total }: { title: string; total: number | null }) {
+  return (
+    <>
+      <AppText heading={2} strong style={{ fontSize: 13 }}>
+        {title}
+      </AppText>
+      {total === null ? null : (
+        <AppText color="body" style={{ fontSize: 13 }}>
+          {formatSigned(total)}
+        </AppText>
+      )}
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
-  list: { paddingBottom: spacing.xxl, gap: spacing.xs },
-  headerBlock: { gap: spacing.base, marginBottom: spacing.base },
-  title: {
-    fontFamily: fonts.sans,
-    fontSize: typography.title.fontSize,
-    fontWeight: typography.title.fontWeight,
-    color: colors.ink,
-  },
-  sectionTitle: {
-    fontFamily: fonts.sans,
-    fontSize: typography.section.fontSize,
-    fontWeight: typography.section.fontWeight,
-    color: colors.ink,
-  },
-  childTotals: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.card,
+  segments: {
+    flexDirection: 'row',
+    gap: 4,
+    padding: 6,
     borderWidth: 1,
     borderColor: colors.line,
-    padding: spacing.base,
+    borderRadius: radius.card,
+  },
+  segment: {
+    flex: 1,
+    minWidth: 0,
+    height: 56,
+    borderRadius: radius.control,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segmentAmount: { fontSize: 16 },
+  selected: { backgroundColor: colors.selected },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: {
+    minHeight: layout.touchTarget,
+    paddingVertical: 4,
+    paddingHorizontal: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.controlLine,
+    borderRadius: radius.control,
+  },
+  chipSelected: { borderColor: colors.ink, backgroundColor: colors.selected },
+  chipName: { fontSize: 13, lineHeight: 18 },
+  views: { flexDirection: 'row', gap: 4 },
+  view: {
+    minHeight: layout.touchTarget,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.segment,
+    justifyContent: 'center',
+  },
+  row: { flexDirection: 'row', minHeight: 48 },
+  total: { alignItems: 'center', gap: spacing.xs },
+  name: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingRight: spacing.xs,
+    maxWidth: '55%',
+  },
+  link: {
+    flexShrink: 1,
+    textDecorationLine: 'underline',
+    textDecorationColor: colors.linkUnderline,
+  },
+  amount: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
     gap: spacing.xs,
   },
-  childRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    minHeight: layout.touchTarget,
-    paddingVertical: spacing.xxs,
-  },
-  childName: { fontFamily: fonts.sans, color: colors.ink, flex: 1, minWidth: 0 },
-  childAmount: { ...numeric, fontWeight: '500', color: colors.ink },
-  entryCard: {
-    flexDirection: 'row',
-    gap: spacing.base,
-    backgroundColor: colors.surface,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.line,
-    padding: spacing.base,
-  },
-  entryCardCompact: {
-    flexDirection: 'column',
-    gap: spacing.sm,
-  },
-  entryDate: { ...numeric, fontSize: typography.caption.fontSize, color: colors.muted },
-  entryCat: {
-    fontFamily: fonts.sans,
-    fontSize: typography.item.fontSize,
-    fontWeight: '600',
-    color: colors.ink,
-  },
-  entryNote: { fontFamily: fonts.sans, fontSize: typography.bodySm.fontSize, color: colors.body },
-  entryRight: { alignItems: 'flex-end', gap: spacing.xs },
-  entryRightCompact: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    width: '100%',
-  },
-  entryActions: { flexDirection: 'row', gap: 8 },
-  smallBtn: { paddingHorizontal: 14 },
-  graphRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
-    gap: spacing.base,
-    minHeight: 48,
-  },
-  muted: { fontFamily: fonts.sans, color: colors.body, fontSize: typography.bodySm.fontSize },
-  monoText: { ...numeric, color: colors.ink },
-  monoStrong: { ...numeric, fontWeight: '600', color: colors.ink },
+  note: { flex: 1, minWidth: 0 },
+  count: { flexGrow: 1, flexShrink: 0 },
+  amountText: { fontSize: 16, flexShrink: 0 },
 });

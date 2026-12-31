@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { colors, fonts, layout, radius, spacing, typography } from '@/constants/theme';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { colors, layout, radius, spacing } from '@/constants/theme';
 import { useIsCompact } from '@/hooks/useIsCompact';
+import { AppText } from './AppText';
 import { Icon } from './Icon';
+import { Tap } from './Tap';
 
 type Props = {
   visible: boolean;
@@ -14,21 +16,16 @@ type Props = {
 export function ModalSheet({ visible, title, onClose, children }: Props) {
   const compact = useIsCompact();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal aria-label={title} visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={[styles.overlay, compact && styles.overlayCompact]}>
         <View style={[styles.sheet, compact && styles.sheetCompact]}>
           <View style={styles.header}>
-            <Text style={styles.title} numberOfLines={2}>
+            <AppText variant="title" heading={2} style={{ flex: 1 }}>
               {title}
-            </Text>
-            <TouchableOpacity
-              onPress={onClose}
-              hitSlop={16}
-              style={styles.closeBtn}
-              accessibilityRole="button"
-              accessibilityLabel="閉じる">
+            </AppText>
+            <Tap onPress={onClose} style={styles.closeBtn} label="閉じる">
               <Icon name="close" />
-            </TouchableOpacity>
+            </Tap>
           </View>
           <ScrollView
             style={styles.body}
@@ -77,13 +74,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.line,
     minHeight: layout.touchTarget + 8,
-  },
-  title: {
-    fontFamily: fonts.sans,
-    fontSize: typography.title.fontSize,
-    fontWeight: typography.title.fontWeight,
-    color: colors.ink,
-    flex: 1,
   },
   closeBtn: {
     width: layout.touchTarget,
