@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>収支記録</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Inter:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:#111111;text-decoration:none}a:hover{color:#111111}
+button{font:inherit;color:inherit;cursor:pointer}input{font:inherit;color:inherit}
+button:hover:not(:disabled),a:hover{filter:brightness(.96)}button:disabled{cursor:default}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #194afb;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 390px; height: 1420px; overflow-y: auto; box-sizing: border-box; background: #ffffff; color: #111111; font-family: Geist, 'Noto Sans JP', 'Hiragino Sans', system-ui, sans-serif; font-size: 14px; line-height: 1.5; font-variant-numeric: tabular-nums; display: flex; flex-direction: column">
+<header style="padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e5e7eb"><h1 style="margin: 0; font-size: 18px; font-weight: 600">収支記録</h1><div style="display: flex; align-items: center; border: 1px solid #e5e7eb; border-radius: 8px; background: #ffffff; font-weight: 500"><button aria-label="前の月" style="width: 44px; height: 44px; border: 0; background: transparent; display: grid; place-items: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M15 5l-7 7 7 7"/></svg></button><button style="height: 44px; border: 0; padding: 0; background: transparent; font-size: 14px; font-weight: 500">2026年12月</button><button aria-label="次の月" style="width: 44px; height: 44px; border: 0; background: transparent; display: grid; place-items: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 5l7 7-7 7"/></svg></button></div></header>
+<main style="padding: 16px 16px 24px; display: flex; flex-direction: column; gap: 12px">
+<div style="border: 1px solid #e5e7eb; border-radius: 16px; background: #ffffff; box-sizing: border-box; padding: 6px; display: flex; gap: 4px"><button onClick="{{ all.pick }}" aria-pressed="{{ all.on }}" style="flex: 1; min-width: 0; height: 56px; border: 0; border-radius: 8px; padding: 0 4px; background: {{ all.bg }}; line-height: 1.4"><span style="display: block; font-size: 12px; color: #5e5e60">すべて（差額）</span><span style="display: block; font-size: 16px; font-weight: 600">¥288,500</span></button><button onClick="{{ exp.pick }}" aria-pressed="{{ exp.on }}" style="flex: 1; min-width: 0; height: 56px; border: 0; border-radius: 8px; padding: 0 4px; background: {{ exp.bg }}; line-height: 1.4"><span style="display: block; font-size: 12px; color: #5e5e60">支出</span><span style="display: block; font-size: 16px; font-weight: 600">¥269,500</span></button><button onClick="{{ inc.pick }}" aria-pressed="{{ inc.on }}" style="flex: 1; min-width: 0; height: 56px; border: 0; border-radius: 8px; padding: 0 4px; background: {{ inc.bg }}; line-height: 1.4"><span style="display: block; font-size: 12px; color: #5e5e60">収入</span><span style="display: block; font-size: 16px; font-weight: 600">¥558,000</span></button></div>
+<sc-if value="{{ hasChips }}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{ chips }}" as="c" hint-placeholder-count="4"><button onClick="{{ c.pick }}" aria-pressed="{{ c.on }}" style="min-height: 44px; padding: 4px 12px; border: 1px solid; border-color: {{ c.line }}; border-radius: 8px; background: {{ c.bg }}; line-height: 1.35; text-align: left"><span style="display: block; font-size: 13px; font-weight: 500">{{ c.name }}</span><span style="display: block; font-size: 12px; color: #5e5e60">{{ c.amt }}</span></button></sc-for></div></sc-if>
+<div style="display: flex; gap: 4px"><button onClick="{{ byDay.pick }}" aria-pressed="{{ byDay.on }}" style="height: 44px; padding: 0 12px; border: 0; border-radius: 6px; font-weight: 500; background: {{ byDay.bg }}">日付順</button><button onClick="{{ byCat.pick }}" aria-pressed="{{ byCat.on }}" style="height: 44px; padding: 0 12px; border: 0; border-radius: 6px; font-weight: 500; background: {{ byCat.bg }}">カテゴリ別合計</button></div>
+<sc-for list="{{ groups }}" as="g" hint-placeholder-count="8">
+<section style="background: #f9f9fb; border-radius: 12px; padding: 6px; display: flex; flex-direction: column; gap: 6px">
+<div style="min-height: 28px; padding: 0 8px; display: flex; align-items: center; justify-content: space-between"><h2 style="margin: 0; font-size: 13px; font-weight: 600">{{ g.title }}</h2><span style="font-size: 13px; color: #5e5e60">{{ g.total }}</span></div>
+<div style="background: #ffffff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 0 12px"><sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="1"><div style="display: flex; border-top: {{ r.top }}"><a href="Trend.dc.html" aria-label="{{ r.trend }}" style="min-height: 48px; padding-right: 8px; display: flex; align-items: center; gap: 8px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="{{ r.icon }}"/></svg><span style="font-size: 15px; text-decoration: underline; text-decoration-color: #9ca3af; text-underline-offset: 4px">{{ r.name }}</span></a><a href="{{ r.href }}" aria-label="{{ r.aria }}" style="flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 8px"><span style="flex: 1; min-width: 0; font-size: 12px; color: #6b7280">{{ r.note }}</span><span style="font-size: 16px; font-weight: 600; color: {{ r.color }}">{{ r.amt }}</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2.57" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M9 5l7 7-7 7"/></svg></a></div></sc-for></div>
+</section>
+</sc-for>
+</main>
+<nav aria-label="メイン" style="position: sticky; bottom: 0; margin-top: auto; background: #ffffff; border-top: 1px solid #e5e7eb; padding: 8px 12px 20px; display: flex; gap: 6px">
+<a href="Main.dc.html" style="flex: 1; height: 48px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 500; line-height: 16px; color: #5e5e60"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM9 21v-7h6v7"/></svg>ホーム</a>
+<a href="Entries.dc.html" aria-current="page" style="flex: 1; height: 48px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 500; line-height: 16px; background: #f5f5f7"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>収支</a>
+<a href="Categories.dc.html" style="flex: 1; height: 48px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 500; line-height: 16px; color: #5e5e60"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>カテゴリ</a>
+<a href="Add.dc.html" style="flex: 1.35; height: 48px; box-sizing: border-box; border: 1px solid #a83400; border-radius: 8px; background: linear-gradient(#d14300, #bd3a00); box-shadow: inset 0 3px 3px rgba(255,255,255,.14); color: #ffffff; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 15px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 5v14M5 12h14"/></svg>追加</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1420}}'>
+const PARENTS = [{"name": "固定費", "income": false, "kids": ["家賃", "光熱費", "通信費", "サブスク"], "icon": "M3 21h18M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M15 9h2a2 2 0 0 1 2 2v10M9 7h2M9 11h2M9 15h2", "tile": "#2563eb"}, {"name": "変動費", "income": false, "kids": ["食費", "外食", "日用品", "交通費"], "icon": "M2 3h3l2.6 12.4a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 2-1.6L21 7H6M10 21a1 1 0 1 1-2 0 1 1 0 0 1 2 0M19 21a1 1 0 1 1-2 0 1 1 0 0 1 2 0", "tile": "#ea580c"}, {"name": "特別費", "income": false, "kids": ["帰省", "プレゼント"], "icon": "M3 8h18v4H3zM12 8v13M5 12v9h14v-9M12 8C10.5 4 7 3 6.5 5.5 6.2 7.5 9 8 12 8M12 8c1.5-4 5-5 5.5-2.5C17.8 7.500 15 8 12 8", "tile": "#a21caf"}, {"name": "投資", "income": false, "kids": ["つみたて投資"], "icon": "M3 17l6-6 4 4 8-8M15 7h6v6", "tile": "#b7860b"}, {"name": "給料", "income": true, "kids": ["給与", "賞与"], "icon": "M19 8V5a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V6M17 14h.01", "tile": "#15803d"}, {"name": "貯金", "income": true, "kids": ["取り崩し"], "icon": "M3 10l9-6 9 6zM5 10v8M10 10v8M14 10v8M19 10v8M3 21h18", "tile": "#15803d"}];
+const ENTRIES = [[1, "家賃", "", 92000, "固定費"], [1, "つみたて投資", "", 30000, "投資"], [1, "通信費", "", 6480, "固定費"], [1, "サブスク", "", 1980, "固定費"], [3, "食費", "スーパー", 4280, "変動費"], [4, "交通費", "", 1200, "変動費"], [5, "外食", "ランチ", 3200, "変動費"], [6, "食費", "まとめ買い", 6150, "変動費"], [6, "日用品", "洗剤など", 2340, "変動費"], [10, "賞与", "", 240000, "給料"], [11, "外食", "", 4800, "変動費"], [12, "食費", "", 5430, "変動費"], [16, "交通費", "ICチャージ", 2000, "変動費"], [18, "外食", "忘年会", 6500, "変動費"], [19, "食費", "", 7260, "変動費"], [20, "日用品", "", 3180, "変動費"], [21, "光熱費", "電気・ガス", 14320, "固定費"], [23, "プレゼント", "", 12800, "特別費"], [24, "外食", "クリスマス", 9800, "変動費"], [25, "給与", "", 318000, "給料"], [26, "食費", "", 8940, "変動費"], [28, "日用品", "大掃除", 4260, "変動費"], [29, "帰省", "新幹線", 28600, "特別費"], [29, "交通費", "", 1500, "変動費"], [30, "食費", "おせちの材料", 12480, "変動費"]].map(([d, name, note, n, parent]) => ({ d, name, note, n, p: PARENTS.find((x) => x.name === parent) }));
+const yen = (n) => '¥' + n.toLocaleString('ja-JP');
+const signed = (n) => (n > 0 ? '+' : '-') + yen(Math.abs(n));
+const net = (rows) => rows.reduce((t, r) => t + (r.p.income ? r.n : -r.n), 0);
+const wday = (d) => '日月火水木金土'[(d + 1) % 7];
+const view = (r) => ({ name: r.name, note: r.note, icon: r.p.icon, amt: signed(r.p.income ? r.n : -r.n), color: r.p.income ? '#187a33' : '#111111' });
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { type: 'all', view: 'day', parent: null };
+}
+renderVals() {
+const s = this.state;
+const typed = ENTRIES.filter((r) => s.type === 'all' || r.p.income === (s.type === 'income'));
+const list = typed.filter((r) => !s.parent || r.p.name === s.parent).sort((a, b) => b.d - a.d);
+const line = (r, i) => ({ ...r, trend: r.name + 'の推移を見る', aria: r.name + ' ' + r.amt + (r.href === 'Edit.dc.html' ? ' を編集' : ' の推移を見る'), top: i ? '1px solid #e5e7eb' : '0' });
+let groups;
+if (s.view === 'day') groups = [...new Set(list.map((r) => r.d))].map((d) => { const rows = list.filter((r) => r.d === d); return { title: '12月' + d + '日（' + wday(d) + '）', total: rows.length > 1 ? signed(net(rows)) : '', rows: rows.map((r, i) => line({ ...view(r), href: 'Edit.dc.html' }, i)) }; });
+else groups = PARENTS.map((p) => { const rows = list.filter((r) => r.p === p); const kids = p.kids.map((name) => { const k = rows.filter((r) => r.name === name); return { name, note: k.length + '件', n: k.reduce((t, r) => t + r.n, 0), p }; }).filter((k) => k.n); return { title: p.name, total: rows.length ? signed(net(rows)) : '', rows: kids.map((k, i) => line({ ...view(k), href: 'Trend.dc.html' }, i)) }; }).filter((g) => g.rows.length);
+const t = (on, set) => ({ on, bg: on ? '#f1f3f7' : '#ffffff', pick: () => this.setState(set) });
+const chip = (name, key) => ({ name, amt: yen(typed.filter((r) => !key || r.p.name === key).reduce((x, r) => x + r.n, 0)), on: s.parent === key, bg: s.parent === key ? '#f1f3f7' : '#ffffff', line: s.parent === key ? '#111111' : '#d2d5da', pick: () => this.setState({ parent: key }) });
+return { groups, all: t(s.type === 'all', { type: 'all', parent: null }), exp: t(s.type === 'expense', { type: 'expense', parent: null }), inc: t(s.type === 'income', { type: 'income', parent: null }),
+byDay: t(s.view === 'day', { view: 'day' }), byCat: t(s.view === 'cat', { view: 'cat' }), hasChips: s.type !== 'all',
+chips: s.type === 'all' ? [] : [chip('すべて', null), ...PARENTS.filter((p) => p.income === (s.type === 'income')).map((p) => chip(p.name, p.name))] };
+}
+}
+</script>
+</body>
+</html>
