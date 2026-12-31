@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
-import { Button, Screen, TextField } from '@/components/ui';
+import { StyleSheet, Text, View } from 'react-native';
+import { Button, Notice, Screen, TextField } from '@/components/ui';
 import { colors, fonts, spacing, typography } from '@/constants/theme';
 import { LOGIN_ERROR_MESSAGE, RESET_EMAIL_SENT_MESSAGE, isValidEmail } from '@/lib/auth';
 import { useAuth } from '@/providers/AuthProvider';
 import { useIsCompact } from '@/hooks/useIsCompact';
+
+type Message = { tone: 'error' | 'success'; text: string; invalid?: 'email' | 'password' };
 
 export default function SignInScreen() {
   const { signIn, requestPasswordReset, loading } = useAuth();
@@ -13,18 +15,24 @@ export default function SignInScreen() {
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [message, setMessage] = useState<Message | null>(null);
 
   const onSignIn = async () => {
     const trimmedEmail = email.trim();
     if (!isValidEmail(trimmedEmail) || !password) {
-      Alert.alert(LOGIN_ERROR_MESSAGE);
+      setMessage({
+        tone: 'error',
+        text: LOGIN_ERROR_MESSAGE,
+        invalid: isValidEmail(trimmedEmail) ? 'password' : 'email',
+      });
       return;
     }
+    setMessage(null);
     setSubmitting(true);
     try {
       await signIn({ email: trimmedEmail, password });
-    } catch {
-      Alert.alert('ログインに失敗しました', LOGIN_ERROR_MESSAGE);
+    } catch (e) {
+      setMessage({ tone: 'error', text: (e as Error).message });
     } finally {
       setSubmitting(false);
     }
@@ -33,17 +41,22 @@ export default function SignInScreen() {
   const onForgotPassword = async () => {
     const trimmedEmail = email.trim();
     if (!isValidEmail(trimmedEmail)) {
-      Alert.alert('メールアドレスを入力してください', '再設定リンクの送り先を入力してください。');
+      setMessage({
+        tone: 'error',
+        text: 'メールアドレスを入力してください。再設定リンクの送り先になります。',
+        invalid: 'email',
+      });
       return;
     }
+    setMessage(null);
     setResetting(true);
     try {
       const result = await requestPasswordReset(trimmedEmail);
       if (!result.ok && result.networkError) {
-        Alert.alert('送信に失敗しました', 'ネットワーク接続を確認して、もう一度お試しください。');
+        setMessage({ tone: 'error', text: '送信に失敗しました。ネットワーク接続を確認して、もう一度お試しください。' });
         return;
       }
-      Alert.alert('メールを確認してください', RESET_EMAIL_SENT_MESSAGE);
+      setMessage({ tone: 'success', text: `メールを確認してください。${RESET_EMAIL_SENT_MESSAGE}` });
     } finally {
       setResetting(false);
     }
@@ -64,6 +77,7 @@ export default function SignInScreen() {
           placeholder="メールアドレス"
           value={email}
           onChangeText={setEmail}
+          invalid={message?.invalid === 'email'}
         />
         <TextField
           label="パスワード"
@@ -72,7 +86,9 @@ export default function SignInScreen() {
           placeholder="パスワード"
           value={password}
           onChangeText={setPassword}
+          invalid={message?.invalid === 'password'}
         />
+        <Notice tone={message?.tone} message={message?.text} />
         <Button title="ログイン" onPress={onSignIn} loading={loading || submitting} />
         <Button
           title="パスワードを忘れた"

@@ -1,8 +1,8 @@
 import { ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { Alert } from 'react-native';
 import type { Session, User } from '@supabase/supabase-js';
 
-import { LOGIN_ERROR_MESSAGE, PasswordResetResult, authRedirectUrl, isNetworkAuthError } from '@/lib/auth';
+import { LOGIN_ERROR_MESSAGE, PasswordResetResult, authRedirectUrl } from '@/lib/auth';
+import { failureMessage, isNetworkError } from '@/lib/errors';
 import { supabase } from '@/lib/supabaseClient';
 
 type AuthContextValue = {
@@ -11,6 +11,7 @@ type AuthContextValue = {
   session: Session | null;
   user: User | null;
   signIn: (params: { email: string; password: string }) => Promise<void>;
+  /** 失敗したときは、画面に出す文章を message に入れて投げる */
   signOut: () => Promise<void>;
   requestPasswordReset: (email: string) => Promise<PasswordResetResult>;
   updatePassword: (password: string) => Promise<void>;
@@ -74,17 +75,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(async ({ email, password }: { email: string; password: string }) => {
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (error) {
-      throw new Error(LOGIN_ERROR_MESSAGE);
+      throw new Error(isNetworkError(error) ? failureMessage('ログインに失敗しました', error) : LOGIN_ERROR_MESSAGE);
     }
   }, []);
 
   const signOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut();
     setPasswordRecovery(false);
-    if (error) {
-      Alert.alert('ログアウトに失敗しました', '通信状況を確認して、もう一度お試しください');
-      return;
-    }
+    if (error) throw new Error(failureMessage('ログアウトに失敗しました', error));
   }, []);
 
   const requestPasswordReset = useCallback(async (email: string): Promise<PasswordResetResult> => {
@@ -92,7 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       redirectTo: authRedirectUrl('/reset-password'),
     });
     if (error) {
-      return { ok: false, networkError: isNetworkAuthError(error) };
+      return { ok: false, networkError: isNetworkError(error) };
     }
     return { ok: true };
   }, []);
@@ -100,7 +98,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const updatePassword = useCallback(async (password: string) => {
     const { error } = await supabase.auth.updateUser({ password });
     if (error) {
-      throw new Error('パスワードの更新に失敗しました。リンクの有効期限を確認してください。');
+      throw new Error(
+        isNetworkError(error)
+          ? failureMessage('パスワードの更新に失敗しました', error)
+          : 'パスワードの更新に失敗しました。リンクの有効期限を確認してください。'
+      );
     }
     setPasswordRecovery(false);
   }, []);

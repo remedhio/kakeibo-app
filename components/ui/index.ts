@@ -5,4 +5,6 @@ export { DateField, MonthPicker } from './DateField';
 export { SummaryCards } from './SummaryCards';
 export { EmptyState, ErrorState, LoadingState } from './EmptyState';
 export { ModalSheet } from './ModalSheet';
+export { ConfirmDialog } from './ConfirmDialog';
+export { Notice } from './Notice';
 export { Screen } from './Screen';

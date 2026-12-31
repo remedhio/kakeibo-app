@@ -7,6 +7,7 @@ export type DateFieldProps = {
   label?: string;
   value: Date;
   onChange: (date: Date) => void;
+  invalid?: boolean;
 };
 
 export type MonthPickerProps = {
@@ -17,7 +18,7 @@ export type MonthPickerProps = {
   label?: string;
 };
 
-export function DateField({ label, value, onChange }: DateFieldProps) {
+export function DateField({ label, value, onChange, invalid }: DateFieldProps) {
   return (
     <View style={styles.wrap}>
       {label ? <Text style={styles.label}>{label}</Text> : null}
@@ -28,7 +29,7 @@ export function DateField({ label, value, onChange }: DateFieldProps) {
           const next = e?.target?.value;
           if (next) onChange(new Date(next + 'T00:00:00'));
         },
-        style: webInputStyle,
+        style: invalid ? { ...webInputStyle, borderColor: colors.danger } : webInputStyle,
       })}
     </View>
   );

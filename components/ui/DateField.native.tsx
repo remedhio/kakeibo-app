@@ -16,6 +16,7 @@ export type DateFieldProps = {
   label?: string;
   value: Date;
   onChange: (date: Date) => void;
+  invalid?: boolean;
 };
 
 export type MonthPickerProps = {
@@ -30,7 +31,7 @@ function toMonthStart(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), 1);
 }
 
-export function DateField({ label, value, onChange }: DateFieldProps) {
+export function DateField({ label, value, onChange, invalid }: DateFieldProps) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value);
 
@@ -58,7 +59,7 @@ export function DateField({ label, value, onChange }: DateFieldProps) {
       {label ? <Text style={styles.label}>{label}</Text> : null}
       <Pressable
         onPress={openPicker}
-        style={styles.field}
+        style={[styles.field, invalid && { borderColor: colors.danger }]}
         accessibilityRole="button"
         accessibilityLabel={label ? `${label}: ${formatDate(value)}` : formatDate(value)}>
         <Text style={styles.fieldText}>{formatDate(value)}</Text>

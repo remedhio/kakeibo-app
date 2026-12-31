@@ -12,7 +12,13 @@ import { AuthGate } from '@/providers/AuthGate';
 import { AuthProvider } from '@/providers/AuthProvider';
 import { colors } from '@/constants/theme';
 
-const queryClient = new QueryClient();
+// 既定の networkMode では、オフライン中の通信が失敗にならず待ち続け、画面に何も出ない
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { networkMode: 'always', refetchOnReconnect: true },
+    mutations: { networkMode: 'always' },
+  },
+});
 
 const AppTheme = {
   ...DefaultTheme,

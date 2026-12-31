@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Button, Screen, TextField } from '@/components/ui';
+import { Button, Notice, Screen, TextField } from '@/components/ui';
 import { colors, fonts, spacing, typography } from '@/constants/theme';
 import { MIN_PASSWORD_LENGTH, validatePassword } from '@/lib/auth';
 import { useAuth } from '@/providers/AuthProvider';
 import { useIsCompact } from '@/hooks/useIsCompact';
+
+type FormError = { text: string; invalid?: 'password' | 'confirm' };
 
 export default function ResetPasswordScreen() {
   const { updatePassword, passwordRecovery, session, loading, signOut } = useAuth();
@@ -14,29 +16,39 @@ export default function ResetPasswordScreen() {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<FormError | null>(null);
 
   const canReset = passwordRecovery || !!session;
 
   const onSubmit = async () => {
     const passwordError = validatePassword(password);
     if (passwordError) {
-      Alert.alert('パスワードが短すぎます', passwordError);
+      setError({ text: passwordError, invalid: 'password' });
       return;
     }
     if (password !== confirm) {
-      Alert.alert('確認用パスワードが一致しません');
+      setError({ text: '確認用パスワードが一致しません', invalid: 'confirm' });
       return;
     }
+    setError(null);
     setSubmitting(true);
     try {
       await updatePassword(password);
-      Alert.alert('パスワードを更新しました', '新しいパスワードでログインできます。');
-      router.replace('/(tabs)/add');
-    } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : 'もう一度お試しください';
-      Alert.alert('更新に失敗しました', message);
+      router.replace({ pathname: '/(tabs)/add', params: { notice: 'password-updated' } });
+    } catch (e) {
+      setError({ text: (e as Error).message });
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const onBackToSignIn = async () => {
+    setError(null);
+    try {
+      if (session) await signOut();
+      router.replace('/sign-in');
+    } catch (e) {
+      setError({ text: (e as Error).message });
     }
   };
 
@@ -60,6 +72,7 @@ export default function ResetPasswordScreen() {
               placeholder={`${MIN_PASSWORD_LENGTH}文字以上`}
               value={password}
               onChangeText={setPassword}
+              invalid={error?.invalid === 'password'}
             />
             <TextField
               label="パスワード（確認）"
@@ -68,17 +81,16 @@ export default function ResetPasswordScreen() {
               placeholder="もう一度入力"
               value={confirm}
               onChangeText={setConfirm}
+              invalid={error?.invalid === 'confirm'}
             />
+            <Notice message={error?.text} />
             <Button title="パスワードを更新" onPress={onSubmit} loading={loading || submitting} />
           </>
         )}
         <Button
           title="ログイン画面へ"
           variant="ghost"
-          onPress={async () => {
-            if (session) await signOut();
-            router.replace('/sign-in');
-          }}
+          onPress={onBackToSignIn}
         />
       </View>
     </Screen>
