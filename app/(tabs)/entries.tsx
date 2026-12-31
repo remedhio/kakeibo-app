@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Dimensions, FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Dimensions, FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BarChart } from 'react-native-chart-kit';
 import { EntryForm, EntryFormValues, FormCategory } from '@/components/EntryForm';
@@ -7,6 +7,7 @@ import {
   Button,
   Chip,
   ChipScrollRow,
+  ConfirmDialog,
   EmptyState,
   ErrorState,
   LoadingState,
@@ -17,14 +18,23 @@ import {
 } from '@/components/ui';
 import { colors, fonts, layout, radius, spacing, typography } from '@/constants/theme';
 import { loadUserCategories } from '@/lib/categories';
-import { formatCurrency, formatDate, formatMonth, monthRange, sortParentCategories, toISODate } from '@/lib/format';
+import { failureMessage } from '@/lib/errors';
+import {
+  fillMissingMonths,
+  formatCurrency,
+  formatDate,
+  formatMonth,
+  monthRange,
+  sortParentCategories,
+  toISODate,
+} from '@/lib/format';
 import {
   deleteEntry,
   fetchCategoryMonthlyAmounts,
   fetchEntriesForMonth,
   updateEntry,
 } from '@/lib/api/entries';
-import { queryKeys } from '@/lib/api/keys';
+import { invalidateEntryData, queryKeys } from '@/lib/api/keys';
 import type { EntryRow } from '@/lib/api/types';
 import { useAuth } from '@/providers/AuthProvider';
 import { useIsCompact } from '@/hooks/useIsCompact';
@@ -39,6 +49,7 @@ export default function EntriesScreen() {
   const [filterMonth, setFilterMonth] = useState(new Date());
   const [selectedParentTab, setSelectedParentTab] = useState<string | null>(null);
   const [editingEntry, setEditingEntry] = useState<Entry | null>(null);
+  const [deletingEntry, setDeletingEntry] = useState<Entry | null>(null);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [selectedCategoryName, setSelectedCategoryName] = useState('');
   const [showGraphModal, setShowGraphModal] = useState(false);
@@ -46,7 +57,11 @@ export default function EntriesScreen() {
   const { start, end } = monthRange(filterMonth);
 
   const userId = session?.user?.id;
-  const { data: categories = [] } = useQuery<FormCategory[]>({
+  const {
+    data: categories = [],
+    isError: isCategoriesError,
+    refetch: refetchCategories,
+  } = useQuery<FormCategory[]>({
     queryKey: queryKeys.categories(userId),
     queryFn: async () => (await loadUserCategories(userId!)) as FormCategory[],
     enabled: !!userId,
@@ -63,7 +78,12 @@ export default function EntriesScreen() {
     enabled: !!userId,
   });
 
-  const { data: monthlyCategoryData = [] } = useQuery({
+  const {
+    data: monthlyCategoryData = [],
+    isLoading: isGraphLoading,
+    isError: isGraphError,
+    refetch: refetchGraph,
+  } = useQuery({
     queryKey: queryKeys.categoryMonthlyData(userId, selectedCategoryId),
     queryFn: async () => fetchCategoryMonthlyAmounts(userId!, selectedCategoryId!),
     enabled: !!selectedCategoryId && !!userId,
@@ -133,36 +153,28 @@ export default function EntriesScreen() {
       await updateEntry(session!.user.id, id, entry);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['entries'] });
+      invalidateEntryData(queryClient);
       setEditingEntry(null);
     },
-    onError: (e: any) => Alert.alert('更新に失敗しました', e?.message ?? ''),
   });
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       await deleteEntry(session!.user.id, id);
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['entries'] }),
-    onError: (e: any) => Alert.alert('削除に失敗しました', e?.message ?? ''),
+    onSuccess: () => {
+      invalidateEntryData(queryClient);
+      setDeletingEntry(null);
+    },
   });
 
   const onEditSubmit = (values: EntryFormValues) => {
     if (!editingEntry) return;
-    const amountNum = Number(values.amount);
-    if (!values.amount || Number.isNaN(amountNum) || amountNum <= 0) {
-      Alert.alert('金額を正しく入力してください');
-      return;
-    }
-    if (!values.categoryId) {
-      Alert.alert('カテゴリを選択してください');
-      return;
-    }
     updateMutation.mutate({
       id: editingEntry.id,
       entry: {
         type: values.type,
-        amount: amountNum,
+        amount: Number(values.amount),
         happened_on: toISODate(values.selectedDate),
         category_id: values.categoryId,
         note: values.note.trim() || null,
@@ -170,11 +182,14 @@ export default function EntriesScreen() {
     });
   };
 
-  const onDelete = (id: string) => {
-    Alert.alert('この記録を削除しますか？', undefined, [
-      { text: 'キャンセル', style: 'cancel' },
-      { text: '削除', style: 'destructive', onPress: () => deleteMutation.mutate(id) },
-    ]);
+  const openEdit = (entry: Entry) => {
+    updateMutation.reset();
+    setEditingEntry(entry);
+  };
+
+  const openDelete = (entry: Entry) => {
+    deleteMutation.reset();
+    setDeletingEntry(entry);
   };
 
   const openGraph = (categoryId: string | null, name: string) => {
@@ -217,6 +232,7 @@ export default function EntriesScreen() {
     setFilterMonth(new Date(filterMonth.getFullYear(), filterMonth.getMonth() + delta, 1));
   };
 
+  const chartData = useMemo(() => fillMissingMonths(monthlyCategoryData), [monthlyCategoryData]);
   const chartWidth = Math.min(Dimensions.get('window').width - (compact ? 32 : 64), 500);
 
   return (
@@ -279,7 +295,14 @@ export default function EntriesScreen() {
 
             <Text style={styles.sectionTitle}>記録一覧</Text>
             {isLoading ? <LoadingState /> : null}
-            {isError ? <ErrorState onRetry={() => refetch()} /> : null}
+            {isError || isCategoriesError ? (
+              <ErrorState
+                onRetry={() => {
+                  if (isError) refetch();
+                  if (isCategoriesError) refetchCategories();
+                }}
+              />
+            ) : null}
           </View>
         }
         ListEmptyComponent={
@@ -310,8 +333,8 @@ export default function EntriesScreen() {
                 {formatCurrency(item.amount)}
               </Text>
               <View style={styles.entryActions}>
-                <Button title="編集" variant="secondary" onPress={() => setEditingEntry(item)} style={styles.smallBtn} />
-                <Button title="削除" variant="danger" onPress={() => onDelete(item.id)} style={styles.smallBtn} />
+                <Button title="編集" variant="secondary" onPress={() => openEdit(item)} style={styles.smallBtn} />
+                <Button title="削除" variant="danger" onPress={() => openDelete(item)} style={styles.smallBtn} />
               </View>
             </View>
           </View>
@@ -330,26 +353,49 @@ export default function EntriesScreen() {
             allowFixedExpense={false}
             submitLabel="更新"
             loading={updateMutation.isPending}
+            submitError={
+              updateMutation.isError ? failureMessage('更新に失敗しました', updateMutation.error) : null
+            }
             onSubmit={onEditSubmit}
             onCancel={() => setEditingEntry(null)}
           />
         ) : null}
       </ModalSheet>
 
+      <ConfirmDialog
+        visible={!!deletingEntry}
+        title="この記録を削除しますか？"
+        message={
+          deletingEntry
+            ? `${formatDate(deletingEntry.happened_on)}　${deletingEntry.categories?.name || '未分類'}　${formatCurrency(deletingEntry.amount)}`
+            : undefined
+        }
+        confirmLabel="削除"
+        loading={deleteMutation.isPending}
+        error={deleteMutation.isError ? failureMessage('削除に失敗しました', deleteMutation.error) : null}
+        onConfirm={() => deletingEntry && deleteMutation.mutate(deletingEntry.id)}
+        onCancel={() => setDeletingEntry(null)}
+      />
+
       <ModalSheet
         visible={showGraphModal}
         title={selectedCategoryName}
         onClose={() => setShowGraphModal(false)}>
         <Text style={styles.sectionTitle}>月次推移</Text>
-        {monthlyCategoryData.length > 0 ? (
+        {isGraphLoading ? (
+          <LoadingState />
+        ) : isGraphError ? (
+          <ErrorState onRetry={() => refetchGraph()} />
+        ) : monthlyCategoryData.length > 0 ? (
           <>
             <BarChart
               data={{
-                labels: monthlyCategoryData.map((d) => d.month.slice(5)),
-                datasets: [{ data: monthlyCategoryData.map((d) => d.amount) }],
+                labels: chartData.map((d) => d.month.slice(5)),
+                datasets: [{ data: chartData.map((d) => d.amount) }],
               }}
               width={chartWidth}
               height={220}
+              fromZero
               yAxisLabel="¥"
               yAxisSuffix=""
               chartConfig={{

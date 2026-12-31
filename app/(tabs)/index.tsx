@@ -8,6 +8,7 @@ import {
   LoadingState,
   ModalSheet,
   MonthPicker,
+  Notice,
   Screen,
   SummaryCards,
 } from '@/components/ui';
@@ -27,6 +28,16 @@ export default function DashboardScreen() {
   const [selectedMonth, setSelectedMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [showDateDetail, setShowDateDetail] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
+
+  const onSignOut = async () => {
+    setSignOutError(null);
+    try {
+      await signOut();
+    } catch (e) {
+      setSignOutError((e as Error).message);
+    }
+  };
 
   const year = selectedMonth.getFullYear();
   const month = selectedMonth.getMonth() + 1;
@@ -107,8 +118,9 @@ export default function DashboardScreen() {
     <Screen>
       <View style={styles.header}>
         <Text style={[styles.title, compact && styles.titleCompact]}>ダッシュボード</Text>
-        <Button title="ログアウト" variant="ghost" onPress={() => signOut()} style={{ paddingVertical: 6 }} />
+        <Button title="ログアウト" variant="ghost" onPress={onSignOut} style={{ paddingVertical: 6 }} />
       </View>
+      <Notice message={signOutError} />
 
       <MonthPicker
         value={selectedMonth}

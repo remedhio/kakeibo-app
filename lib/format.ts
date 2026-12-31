@@ -50,6 +50,20 @@ export function generateMonthlyDates(start: Date, end: Date): string[] {
   return dates;
 }
 
+/** 最初の月から最後の月まで、記録のない月を0円で補う（month は 'YYYY-MM' の昇順） */
+export function fillMissingMonths(
+  rows: Array<{ month: string; amount: number }>
+): Array<{ month: string; amount: number }> {
+  if (rows.length === 0) return [];
+  const amounts = new Map(rows.map((r) => [r.month, r.amount]));
+  const first = parseMonthValue(rows[0].month);
+  const last = parseMonthValue(rows[rows.length - 1].month);
+  return generateMonthlyDates(first, last).map((date) => {
+    const month = date.slice(0, 7);
+    return { month, amount: amounts.get(month) ?? 0 };
+  });
+}
+
 export const EXPENSE_PARENT_ORDER = ['固定費', '変動費', '特別費', '投資'] as const;
 export const INCOME_PARENT_ORDER = ['給料', '貯金'] as const;
 

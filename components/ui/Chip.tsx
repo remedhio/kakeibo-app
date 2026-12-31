@@ -8,10 +8,11 @@ type ChipProps = {
   onPress: () => void;
   tone?: 'default' | 'income' | 'expense';
   subtitle?: string;
+  invalid?: boolean;
   style?: ViewStyle;
 };
 
-export function Chip({ label, selected, onPress, tone = 'default', subtitle, style }: ChipProps) {
+export function Chip({ label, selected, onPress, tone = 'default', subtitle, invalid, style }: ChipProps) {
   const selectedBg =
     tone === 'income' ? colors.income : tone === 'expense' ? colors.expense : colors.primary;
   return (
@@ -19,6 +20,7 @@ export function Chip({ label, selected, onPress, tone = 'default', subtitle, sty
       onPress={onPress}
       style={[
         styles.chip,
+        invalid && { borderColor: colors.danger },
         selected && { backgroundColor: selectedBg, borderColor: selectedBg },
         style,
       ]}

@@ -1,21 +1,43 @@
-import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import { EntryForm, EntryFormValues, FormCategory } from '@/components/EntryForm';
-import { Button, ErrorState, LoadingState, Screen } from '@/components/ui';
+import { Button, ErrorState, LoadingState, Notice, Screen } from '@/components/ui';
 import { colors, fonts, radius, spacing, typography } from '@/constants/theme';
 import { loadUserCategories } from '@/lib/categories';
 import { generateMonthlyDates, toISODate } from '@/lib/format';
 import { createFixedExpenseEntries, insertEntry } from '@/lib/api/entries';
-import { queryKeys } from '@/lib/api/keys';
+import { invalidateEntryData, queryKeys } from '@/lib/api/keys';
+import { failureMessage } from '@/lib/errors';
 import { useAuth } from '@/providers/AuthProvider';
+
+const PASSWORD_UPDATED_MESSAGE = 'パスワードを更新しました。新しいパスワードでログインできます。';
 
 export default function AddEntryScreen() {
   const { session } = useAuth();
   const queryClient = useQueryClient();
-  const [showSuccess, setShowSuccess] = useState(false);
+  const scrollRef = useRef<ScrollView>(null);
+  // ボタンが無効になる前の素早い2回押しで、二重に登録しないため
+  const savingRef = useRef(false);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [formKey, setFormKey] = useState(0);
+
+  // パスワード再設定のあとは、この画面へ移ってから結果を知らせる
+  const navigation = useNavigation<{ setParams: (params: { notice?: string }) => void }>();
+  const { notice } = useLocalSearchParams<{ notice?: string }>();
+  const [passwordUpdated, setPasswordUpdated] = useState(false);
+  useEffect(() => {
+    if (notice !== 'password-updated') return;
+    setPasswordUpdated(true);
+    navigation.setParams({ notice: undefined });
+  }, [notice, navigation]);
+
+  useEffect(() => {
+    if (!successMessage) return;
+    const timer = setTimeout(() => setSuccessMessage(null), 4000);
+    return () => clearTimeout(timer);
+  }, [successMessage, formKey]);
 
   const userId = session?.user?.id;
   const { data: categories = [], isLoading, isError, refetch } = useQuery<FormCategory[]>({
@@ -25,76 +47,59 @@ export default function AddEntryScreen() {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (entry: Record<string, unknown>) => {
-      await insertEntry(entry);
+    /** @returns 画面に出す完了の文章 */
+    mutationFn: async (values: EntryFormValues): Promise<string> => {
+      const amount = Number(values.amount);
+      if (values.isFixedExpense) {
+        const note =
+          values.note.trim() ||
+          `${toISODate(values.startDate)}〜${toISODate(values.endDate)}の固定費`;
+        const insertedCount = await createFixedExpenseEntries({
+          userId: userId!,
+          type: values.type,
+          amount,
+          categoryId: values.categoryId!,
+          note,
+          dates: generateMonthlyDates(values.startDate, values.endDate),
+        });
+        return `固定費を登録しました（${insertedCount}件）`;
+      }
+      await insertEntry({
+        type: values.type,
+        amount,
+        happened_on: toISODate(values.selectedDate),
+        category_id: values.categoryId,
+        note: values.note.trim() || null,
+        user_id: userId!,
+      });
+      return '記録を追加しました';
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['entries'] });
-      setShowSuccess(true);
+    onSuccess: (message) => {
+      setPasswordUpdated(false);
+      setSuccessMessage(message);
       setFormKey((k) => k + 1);
-      setTimeout(() => setShowSuccess(false), 4000);
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
     },
-    onError: (e: any) => Alert.alert('保存に失敗しました', e?.message ?? ''),
+    // 固定費は途中まで登録されて失敗することがあるので、失敗でも取り直す
+    onSettled: () => {
+      savingRef.current = false;
+      invalidateEntryData(queryClient);
+    },
   });
 
-  const onSubmit = async (values: EntryFormValues) => {
-    if (!session?.user?.id) return;
-    const amountNum = Number(values.amount);
-    if (!values.amount || Number.isNaN(amountNum) || amountNum <= 0) {
-      Alert.alert('金額を正しく入力してください');
-      return;
-    }
-    if (!values.categoryId) {
-      Alert.alert('カテゴリを選択してください');
-      return;
-    }
-
-    if (values.isFixedExpense) {
-      if (values.startDate > values.endDate) {
-        Alert.alert('開始日は終了日以前にしてください');
-        return;
-      }
-      const dates = generateMonthlyDates(values.startDate, values.endDate);
-      const note =
-        values.note.trim() ||
-        `${toISODate(values.startDate)}〜${toISODate(values.endDate)}の固定費`;
-      try {
-        const insertedCount = await createFixedExpenseEntries({
-          userId: session.user.id,
-          type: values.type,
-          amount: amountNum,
-          categoryId: values.categoryId,
-          note,
-          dates,
-        });
-        queryClient.invalidateQueries({ queryKey: ['entries'] });
-        queryClient.invalidateQueries({ queryKey: queryKeys.categoryTotals(userId) });
-        setShowSuccess(true);
-        setFormKey((k) => k + 1);
-        setTimeout(() => setShowSuccess(false), 4000);
-        Alert.alert('固定費を登録しました', `${insertedCount}件の記録を追加しました`);
-      } catch (e: any) {
-        Alert.alert('保存に失敗しました', e?.message ?? '');
-      }
-      return;
-    }
-
-    createMutation.mutate({
-      type: values.type,
-      amount: amountNum,
-      happened_on: toISODate(values.selectedDate),
-      category_id: values.categoryId,
-      note: values.note.trim() || null,
-      user_id: session.user.id,
-    });
+  const onSubmit = (values: EntryFormValues) => {
+    if (!userId || savingRef.current) return;
+    savingRef.current = true;
+    createMutation.mutate(values);
   };
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        {showSuccess ? (
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        {passwordUpdated ? <Notice tone="success" message={PASSWORD_UPDATED_MESSAGE} /> : null}
+        {successMessage ? (
           <View style={styles.success}>
-            <Text style={styles.successText}>✓ 記録を追加しました</Text>
+            <Text accessibilityRole="alert" style={styles.successText}>✓ {successMessage}</Text>
             <View style={styles.successActions}>
               <Button title="ダッシュボードへ" variant="secondary" onPress={() => router.push('/(tabs)')} style={styles.successBtn} />
               <Button title="収支を見る" variant="secondary" onPress={() => router.push('/(tabs)/entries')} style={styles.successBtn} />
@@ -111,6 +116,9 @@ export default function AddEntryScreen() {
             categories={categories}
             submitLabel="保存"
             loading={createMutation.isPending}
+            submitError={
+              createMutation.isError ? failureMessage('保存に失敗しました', createMutation.error) : null
+            }
             onSubmit={onSubmit}
           />
         ) : null}

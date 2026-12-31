@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Button, Chip, ChipScrollRow, DateField, TextField, TypeToggle } from '@/components/ui';
+import { Button, Chip, ChipScrollRow, DateField, Notice, TextField, TypeToggle } from '@/components/ui';
 import { colors, fonts, radius, spacing, typography } from '@/constants/theme';
 import { collapseCategoriesForDisplay } from '@/lib/categories';
+import { validateEntryForm } from '@/lib/entryForm';
 import { sortParentCategories } from '@/lib/format';
 
 export type FormCategory = {
@@ -30,6 +31,8 @@ type Props = {
   initial?: Partial<EntryFormValues>;
   submitLabel: string;
   loading?: boolean;
+  /** 保存・更新に失敗した理由。入力ミスはこのフォームが自分で出す */
+  submitError?: string | null;
   allowFixedExpense?: boolean;
   onSubmit: (values: EntryFormValues) => void;
   onCancel?: () => void;
@@ -43,6 +46,7 @@ export function EntryForm({
   initial,
   submitLabel,
   loading,
+  submitError,
   allowFixedExpense = true,
   onSubmit,
   onCancel,
@@ -57,6 +61,7 @@ export function EntryForm({
   const [isFixedExpense, setIsFixedExpense] = useState(initial?.isFixedExpense ?? false);
   const [startDate, setStartDate] = useState(initial?.startDate ?? new Date());
   const [endDate, setEndDate] = useState(initial?.endDate ?? defaultEnd());
+  const [attempted, setAttempted] = useState(false);
 
   useEffect(() => {
     if (!initial) return;
@@ -120,18 +125,23 @@ export function EntryForm({
     }
   };
 
+  const values: EntryFormValues = {
+    type,
+    amount,
+    note,
+    categoryId: resolvedCategoryId,
+    selectedParentId: resolvedParentId,
+    selectedDate,
+    isFixedExpense: allowFixedExpense && isFixedExpense,
+    startDate,
+    endDate,
+  };
+  const inputError = validateEntryForm(values);
+  const shownError = attempted ? inputError : null;
+
   const handleSubmit = () => {
-    onSubmit({
-      type,
-      amount,
-      note,
-      categoryId: resolvedCategoryId,
-      selectedParentId: resolvedParentId,
-      selectedDate,
-      isFixedExpense: allowFixedExpense && isFixedExpense,
-      startDate,
-      endDate,
-    });
+    setAttempted(true);
+    if (!inputError) onSubmit(values);
   };
 
   return (
@@ -142,8 +152,8 @@ export function EntryForm({
       {allowFixedExpense && isFixedExpense ? (
         <View style={styles.section}>
           <Text style={styles.sectionLabel}>固定費の期間</Text>
-          <DateField label="開始月" value={startDate} onChange={setStartDate} />
-          <DateField label="終了月" value={endDate} onChange={setEndDate} />
+          <DateField label="開始月" value={startDate} onChange={setStartDate} invalid={shownError?.field === 'period'} />
+          <DateField label="終了月" value={endDate} onChange={setEndDate} invalid={shownError?.field === 'period'} />
           <Text style={styles.hint}>期間中の各月1日に同じ金額が登録されます。</Text>
         </View>
       ) : (
@@ -156,6 +166,7 @@ export function EntryForm({
         onChangeText={setAmount}
         keyboardType="numeric"
         placeholder="0"
+        invalid={shownError?.field === 'amount'}
       />
 
       {!resolvedParentId ? (
@@ -163,7 +174,12 @@ export function EntryForm({
           <Text style={styles.sectionLabel}>カテゴリ</Text>
           <ChipScrollRow>
             {parentCategories.map((p) => (
-              <Chip key={p.id} label={p.name} onPress={() => handleParentSelect(p.id)} />
+              <Chip
+                key={p.id}
+                label={p.name}
+                invalid={shownError?.field === 'category'}
+                onPress={() => handleParentSelect(p.id)}
+              />
             ))}
           </ChipScrollRow>
         </View>
@@ -176,6 +192,7 @@ export function EntryForm({
                 key={c.id}
                 label={c.name}
                 selected={resolvedCategoryId === c.id}
+                invalid={shownError?.field === 'category'}
                 onPress={() => handleChildSelect(c.id)}
               />
             ))}
@@ -192,6 +209,7 @@ export function EntryForm({
         style={{ minHeight: 72, textAlignVertical: 'top' }}
       />
 
+      <Notice message={shownError?.message ?? submitError} />
       <View style={styles.actions}>
         <Button title={submitLabel} onPress={handleSubmit} loading={loading} style={{ flex: 1 }} />
         {onCancel ? <Button title="キャンセル" variant="secondary" onPress={onCancel} style={{ flex: 1 }} /> : null}

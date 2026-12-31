@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Button,
   Chip,
   ChipScrollRow,
+  ConfirmDialog,
   EmptyState,
   ErrorState,
   LoadingState,
+  Notice,
   Screen,
   TextField,
   TypeToggle,
@@ -20,7 +22,7 @@ import {
   updateCategoryOrder,
 } from '@/lib/api/categories';
 import { fetchCategoryAmountTotals } from '@/lib/api/entries';
-import { queryKeys } from '@/lib/api/keys';
+import { invalidateEntryData, queryKeys } from '@/lib/api/keys';
 import {
   CategoryRow,
   collapseCategoriesForDisplay,
@@ -28,6 +30,7 @@ import {
   fetchUserCategories,
   hasSiblingNameConflict,
 } from '@/lib/categories';
+import { failureMessage } from '@/lib/errors';
 import { EXPENSE_PARENT_ORDER, INCOME_PARENT_ORDER, formatCurrency, sortParentCategories } from '@/lib/format';
 import { useAuth } from '@/providers/AuthProvider';
 import { useIsCompact } from '@/hooks/useIsCompact';
@@ -42,6 +45,8 @@ export default function CategoriesScreen() {
   const [type, setType] = useState<'income' | 'expense'>('expense');
   const [parentId, setParentId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [attempted, setAttempted] = useState(false);
+  const [deletingItem, setDeletingItem] = useState<Category | null>(null);
 
   const userId = session?.user?.id;
 
@@ -59,7 +64,7 @@ export default function CategoriesScreen() {
     enabled: !!userId,
   });
 
-  const { data: categoryTotals = new Map<string, number>() } = useQuery({
+  const { data: categoryTotals = new Map<string, number>(), isError: isTotalsError } = useQuery({
     queryKey: queryKeys.categoryTotals(userId),
     queryFn: () => fetchCategoryAmountTotals(userId!),
     enabled: !!userId,
@@ -81,7 +86,7 @@ export default function CategoriesScreen() {
 
   const invalidateCategories = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: queryKeys.categories(userId) });
-    queryClient.invalidateQueries({ queryKey: queryKeys.categoryTotals(userId) });
+    invalidateEntryData(queryClient);
   }, [queryClient, userId]);
 
   const saveMutation = useMutation({
@@ -109,7 +114,6 @@ export default function CategoriesScreen() {
       resetForm();
       invalidateCategories();
     },
-    onError: (e: Error) => Alert.alert('保存に失敗しました', e.message),
   });
 
   const deleteMutation = useMutation({
@@ -117,8 +121,11 @@ export default function CategoriesScreen() {
       if (!session?.user?.id) return;
       await deleteCategory(session.user.id, id);
     },
-    onSuccess: invalidateCategories,
-    onError: (e: Error) => Alert.alert('削除に失敗しました', e.message),
+    onSuccess: (_data, id) => {
+      if (editingId === id) resetForm();
+      setDeletingItem(null);
+      invalidateCategories();
+    },
   });
 
   const isParentCategory = (item: Category) => {
@@ -165,30 +172,28 @@ export default function CategoriesScreen() {
     setType('expense');
     setParentId(null);
     setEditingId(null);
+    setAttempted(false);
+    saveMutation.reset();
   };
+
+  const inputError = (() => {
+    if (!name.trim()) return { field: 'name', message: '名前を入力してください' };
+    if (!parentId) return { field: 'parent', message: '親カテゴリを選択してください' };
+    if (hasSiblingNameConflict(categories, { parentId, name, excludeId: editingId })) {
+      return { field: 'name', message: '同じ親カテゴリ内に同名のカテゴリがあります' };
+    }
+    return null;
+  })();
+  const shownError = attempted ? inputError : null;
 
   const save = () => {
     if (!session?.user?.id) return;
-    if (!name.trim()) {
-      Alert.alert('名前を入力してください');
-      return;
-    }
-    if (!parentId) {
-      Alert.alert('親カテゴリを選択してください');
-      return;
-    }
-    if (hasSiblingNameConflict(categories, { parentId, name, excludeId: editingId })) {
-      Alert.alert('同じ親カテゴリ内に同名のカテゴリがあります');
-      return;
-    }
-    saveMutation.mutate();
+    setAttempted(true);
+    if (!inputError) saveMutation.mutate();
   };
 
   const onEdit = (item: Category) => {
-    if (isParentCategory(item)) {
-      Alert.alert('親カテゴリは編集できません');
-      return;
-    }
+    resetForm();
     setEditingId(item.id);
     setName(item.name);
     setType(item.type);
@@ -196,15 +201,10 @@ export default function CategoriesScreen() {
   };
 
   const onDelete = (item: Category) => {
-    if (isParentCategory(item)) {
-      Alert.alert('親カテゴリは削除できません');
-      return;
-    }
-    Alert.alert('このカテゴリを削除しますか？', undefined, [
-      { text: 'キャンセル', style: 'cancel' },
-      { text: '削除', style: 'destructive', onPress: () => deleteMutation.mutate(item.id) },
-    ]);
+    deleteMutation.reset();
+    setDeletingItem(item);
   };
+  const deletingTotal = deletingItem ? categoryTotals.get(deletingItem.id) || 0 : 0;
 
   const moveCategory = async (id: string, direction: 'up' | 'down') => {
     if (!session?.user?.id) return;
@@ -232,8 +232,13 @@ export default function CategoriesScreen() {
     const b = siblings[swapWith];
     await updateCategoryOrder(session.user.id, a.id, b.order);
     await updateCategoryOrder(session.user.id, b.id, a.order);
-    invalidateCategories();
   };
+
+  const moveMutation = useMutation({
+    mutationFn: ({ id, direction }: { id: string; direction: 'up' | 'down' }) => moveCategory(id, direction),
+    // 途中で失敗しても一部の順番は変わっているので、必ず取り直す
+    onSettled: invalidateCategories,
+  });
 
   return (
     <Screen>
@@ -245,7 +250,7 @@ export default function CategoriesScreen() {
           <View style={styles.headerBlock}>
             <Text style={[styles.title, compact && styles.titleCompact]}>カテゴリ管理</Text>
             <View style={[styles.form, compact && styles.formCompact]}>
-              <TextField label="名前" value={name} onChangeText={setName} placeholder="カテゴリ名" />
+              <TextField label="名前" value={name} onChangeText={setName} placeholder="カテゴリ名" invalid={shownError?.field === 'name'} />
               <TypeToggle
                 value={type}
                 onChange={(v) => {
@@ -256,9 +261,21 @@ export default function CategoriesScreen() {
               <Text style={styles.label}>親カテゴリ</Text>
               <ChipScrollRow>
                 {parentOptions.map((p) => (
-                  <Chip key={p.id} label={p.name} selected={parentId === p.id} onPress={() => setParentId(p.id)} />
+                  <Chip
+                    key={p.id}
+                    label={p.name}
+                    selected={parentId === p.id}
+                    invalid={shownError?.field === 'parent'}
+                    onPress={() => setParentId(p.id)}
+                  />
                 ))}
               </ChipScrollRow>
+              <Notice
+                message={
+                  shownError?.message ??
+                  (saveMutation.isError ? failureMessage('保存に失敗しました', saveMutation.error) : null)
+                }
+              />
               <View style={styles.formActions}>
                 <Button
                   title={editingId ? '更新' : '追加'}
@@ -275,6 +292,7 @@ export default function CategoriesScreen() {
               <Text style={styles.sectionTitle}>一覧</Text>
               <Button title="再読込" variant="ghost" onPress={() => refetch()} style={{ paddingVertical: 4 }} />
             </View>
+            {isTotalsError ? <Notice message="カテゴリの累計を取得できませんでした" /> : null}
             {isLoading ? <LoadingState /> : null}
             {isError ? <ErrorState onRetry={() => refetch()} /> : null}
             {!isLoading && !isError && sorted.length === 0 ? (
@@ -298,13 +316,16 @@ export default function CategoriesScreen() {
                   {item.type === 'income' ? '収入' : '支出'}
                   {total > 0 ? ` ・ ${formatCurrency(total)}` : ''}
                 </Text>
+                {moveMutation.isError && moveMutation.variables.id === item.id ? (
+                  <Notice message={failureMessage('並び替えに失敗しました', moveMutation.error)} />
+                ) : null}
               </View>
               {parent ? (
                 <Text style={styles.locked}>編集不可</Text>
               ) : (
                 <View style={[styles.rowActions, compact && styles.rowActionsCompact]}>
-                  <Button title="↑" variant="secondary" onPress={() => moveCategory(item.id, 'up')} style={styles.iconBtn} />
-                  <Button title="↓" variant="secondary" onPress={() => moveCategory(item.id, 'down')} style={styles.iconBtn} />
+                  <Button title="↑" variant="secondary" onPress={() => moveMutation.mutate({ id: item.id, direction: 'up' })} style={styles.iconBtn} />
+                  <Button title="↓" variant="secondary" onPress={() => moveMutation.mutate({ id: item.id, direction: 'down' })} style={styles.iconBtn} />
                   <Button title="編集" variant="secondary" onPress={() => onEdit(item)} style={styles.iconBtn} />
                   <Button title="削除" variant="danger" onPress={() => onDelete(item)} style={styles.iconBtn} />
                 </View>
@@ -312,6 +333,26 @@ export default function CategoriesScreen() {
             </View>
           );
         }}
+      />
+
+      <ConfirmDialog
+        visible={!!deletingItem}
+        title="このカテゴリを削除しますか？"
+        message={
+          deletingItem
+            ? `「${deletingItem.name}」` +
+              (deletingTotal > 0
+                ? `の記録（合計${formatCurrency(deletingTotal)}）は「未分類」になります。`
+                : isTotalsError
+                  ? 'の記録があれば「未分類」になります。'
+                  : '')
+            : undefined
+        }
+        confirmLabel="削除"
+        loading={deleteMutation.isPending}
+        error={deleteMutation.isError ? failureMessage('削除に失敗しました', deleteMutation.error) : null}
+        onConfirm={() => deletingItem && deleteMutation.mutate(deletingItem.id)}
+        onCancel={() => setDeletingItem(null)}
       />
     </Screen>
   );
