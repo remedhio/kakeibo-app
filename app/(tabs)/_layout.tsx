@@ -4,9 +4,11 @@ import { useIsWide } from '@/hooks/useIsCompact';
 import { useAuth } from '@/providers/AuthProvider';
 
 export default function TabLayout() {
-  const { session } = useAuth();
+  const { loading, session } = useAuth();
   const wide = useIsWide();
 
+  // ログインを確かめる前にサインインへ移すと、再読み込みのたびに開いていた画面を失う
+  if (loading) return null;
   if (!session) {
     return <Redirect href="/sign-in" />;
   }
