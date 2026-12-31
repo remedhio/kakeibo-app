@@ -4,7 +4,8 @@ set -euo pipefail
 
 missing=0
 for var in EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_ANON_KEY; do
-  if [[ -z "${!var:-}" ]]; then
+  # Expo は .env も読むので、そこに値があればよい
+  if [[ -z "${!var:-}" ]] && ! grep -qsE "^(export )?$var=.+" .env .env.local; then
     echo "Missing required environment variable: $var" >&2
     missing=1
   fi

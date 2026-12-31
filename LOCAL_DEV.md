@@ -10,21 +10,7 @@
 
 ## ステップ1: データベーススキーマの適用
 
-### 新規プロジェクト（テーブルがまだない場合）
-
-1. Supabaseダッシュボードにログイン
-2. 左サイドバーの「SQL Editor」をクリック
-3. `supabase/schema.sql` を実行する（テーブル・`parent_id` / `order` カラム・RLS を含む）
-4. 続けて `supabase/migrations/20260828150000_harden_grants_and_member_insert.sql` を実行する
-
-手順の詳細は [SETUP.md](SETUP.md) のステップ3を参照してください。
-
-### 既存プロジェクト（テーブルはあるが UNIQUE / RPC が未適用の場合）
-
-1. SQL Editor で `supabase/migrations/20260907140000_merge_duplicate_categories_and_unique.sql` を **1 回** 実行する（重複マージ → UNIQUE 制約）
-2. （任意）`supabase/migrations/20260907140100_create_fixed_expense_rpc.sql` を実行する
-
-詳細は [SETUP.md](SETUP.md) のステップ3-3a を参照。
+[SETUP.md](SETUP.md) のステップ3を見てください。新しいデータベースなら 3-2、すでに使っているデータベースなら 3-3 です。
 
 ## ステップ2: 環境変数の確認
 
@@ -52,42 +38,18 @@ npm install
 npm run web
 ```
 
-または
-
-```bash
-npm start
-# その後、ターミナルで `w` キーを押す
-```
-
 ブラウザが自動的に開き、`http://localhost:8081` でアプリが表示されます。
 
-### モバイル版で起動（Expo Goアプリを使用）
+### モバイル版で起動（Expo Go・シミュレーター）
 
-```bash
-npm start
-```
-
-ターミナルにQRコードが表示されるので：
-
-- **iOS**: カメラアプリでQRコードをスキャン
-- **Android**: Expo GoアプリでQRコードをスキャン
-
-### その他のオプション
-
-```bash
-# iOSシミュレーターで起動（Macのみ）
-npm run ios
-
-# Androidエミュレーターで起動
-npm run android
-```
+[MOBILE_SETUP.md](MOBILE_SETUP.md) を見てください。
 
 ## ステップ5: 動作確認
 
 1. アプリが起動したら、ログイン画面が表示されます
 2. 既存のアカウントでログイン
 3. **カテゴリ画面**に移動
-4. 支出カテゴリを追加する際、親カテゴリ（固定費・変動費・投資）が自動的に作成されていることを確認
+4. 支出カテゴリを追加する際、親カテゴリ（固定費・変動費・特別費・投資）が自動的に作成されていることを確認
 5. 親カテゴリを選択してから子カテゴリ（例：食費、外食費、家賃など）を追加
 6. **収支画面**に移動
 7. 支出を記録する際、親カテゴリ→子カテゴリの順で選択できることを確認
@@ -96,7 +58,7 @@ npm run android
 
 ### エラー: "parent_id" column does not exist
 
-データベースマイグレーションが実行されていません。ステップ1を実行してください。
+データベースに `parent_id` のカラムがありません。古い版で作ったデータベースの可能性があります。`supabase/schema.sql` の `categories` の定義と見比べてください。
 
 ### エラー: Cannot find module
 
@@ -119,14 +81,11 @@ npm install
 ## 開発時の便利なコマンド
 
 ```bash
-# 開発サーバーを起動
-npm start
-
-# Web版で起動
+# 開発サーバーを起動（Web版）
 npm run web
 
 # ビルド（Web版）
-npm run build:web
+npm run build
 
 # ビルド結果をプレビュー
 npm run preview:web
@@ -136,5 +95,3 @@ npm run preview:web
 
 - [Expo Documentation](https://docs.expo.dev/)
 - [Supabase Documentation](https://supabase.com/docs)
-
-

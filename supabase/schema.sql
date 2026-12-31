@@ -5,13 +5,8 @@
 -- and recovered fragments (add_category_hierarchy.sql, add_category_order.sql in git history).
 -- Supabase MCP export was unavailable; compare against your production DB if you have one.
 --
--- Apply order for a new project:
---   1. Run this file in Supabase SQL Editor
---   2. Run supabase/migrations/20260828150000_harden_grants_and_member_insert.sql
---   (schema.sql includes category unique indexes; existing DBs should run
---    supabase/migrations/20260907140000_merge_duplicate_categories_and_unique.sql
---    once to merge legacy duplicates before the indexes exist, and
---    supabase/migrations/20261231150000_require_own_category_refs.sql.)
+-- New project: run this file only. It already includes everything in supabase/migrations/.
+-- Existing database: do not run this file; run the pending migrations in order (SETUP.md 3-3).
 --
 -- Household sharing tables exist for future use; the app currently uses only rows
 -- where household_id IS NULL (personal mode).

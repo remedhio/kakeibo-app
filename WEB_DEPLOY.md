@@ -48,13 +48,7 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
 ### ローカルでビルドを確認
 
 ```bash
-npm run build:web
-```
-
-または直接：
-
-```bash
-npx expo export --platform web
+npm run build
 ```
 
 ビルドが成功すると、`dist` ディレクトリに静的ファイルが生成されます。
@@ -63,12 +57,6 @@ npx expo export --platform web
 
 ```bash
 npm run preview:web
-```
-
-または：
-
-```bash
-npx expo export --platform web && npx serve dist
 ```
 
 ### Vercelにデプロイ
@@ -197,13 +185,14 @@ GitHub リポジトリ直下に `package.json`・`vercel.json`・`app/` があ�
 3. Framework Preset: Other、Root Directory: 空欄、Build: `npm run build`、Output: `dist`
 4. `EXPO_PUBLIC_SUPABASE_URL` と `EXPO_PUBLIC_SUPABASE_ANON_KEY` を全環境に入れ直す
 5. Deploy
+6. 本番ドメインが変わったら、下の「Supabase認証設定」の URL も変える
 
 ## Supabase認証設定（重要）
 
 パスワード再設定メールは `/reset-password` に戻ります。手順と貼る値の詳細は [SECURITY.md](SECURITY.md) の「3. Site URL と Redirect URLs」を見てください。
 
-- **Site URL:** `https://本番ドメイン`（Vercel → Settings → Domains に出ているもの）
-- **Redirect URLs:** `https://本番ドメイン/reset-password` だけ
+- **Site URL:** `https://kakeibo-app-ecru.vercel.app`
+- **Redirect URLs:** `https://kakeibo-app-ecru.vercel.app/reset-password` だけ
 
 `*` を使った `vercel.app` の指定は入れないでください。理由は SECURITY.md にあります。
 
@@ -213,9 +202,9 @@ GitHub リポジトリ直下に `package.json`・`vercel.json`・`app/` があ�
 
 - 新規登録（Allow new users to sign up）をオフにする
 - データベースパスワードをリポジトリに書かない。過去に漏れた場合はローテーションする
-- Row Level Security (RLS) と `supabase/migrations/` の権限締め付けを適用する
+- すでに使っているデータベースには `supabase/migrations/` の SQL を適用する（[SETUP.md](SETUP.md) の 3-3）
 - 環境変数は公開リポジトリにコミットしない（`.env` は `.gitignore` に含まれている）
-- Redirect URLs に本番・プレビュー・ローカルを登録する（パスワード再設定用。パスは `/reset-password`）
+- Redirect URLs は本番の `/reset-password` だけにする（プレビューは登録しない）
 
 ## 参考リンク
 
