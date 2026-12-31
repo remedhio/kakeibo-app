@@ -30,6 +30,12 @@ export function CategoryTile({ name }: { name?: string }) {
   );
 }
 
+/** 行の先頭に付ける、親カテゴリの色の小さな四角 */
+export function CategoryDot({ name }: { name?: string }) {
+  return <View style={[styles.dot, { backgroundColor: categoryLook(name).color }]} />;
+}
+
 const styles = StyleSheet.create({
+  dot: { width: 8, height: 8, borderRadius: 2, flexShrink: 0 },
   tile: { width: 22, height: 22, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
 });

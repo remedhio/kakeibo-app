@@ -10,9 +10,12 @@ export const queryKeys = {
     ['categoryEntries', userId, categoryId, start] as const,
 };
 
-/** 記録やカテゴリを変えたあとに呼ぶ。一覧・ホーム・累計・推移グラフを取り直す */
-export function invalidateEntryData(queryClient: QueryClient) {
-  queryClient.invalidateQueries({ queryKey: ['entries'] });
+/**
+ * 記録やカテゴリを変えたあとに呼ぶ。一覧・ホーム・累計・推移グラフを取り直す
+ * @returns 開いている画面の一覧を取り直すまで待てる Promise
+ */
+export function invalidateEntryData(queryClient: QueryClient): Promise<void> {
   queryClient.invalidateQueries({ queryKey: ['categoryTotals'] });
   queryClient.invalidateQueries({ queryKey: ['categoryEntries'] });
+  return queryClient.invalidateQueries({ queryKey: ['entries'] });
 }

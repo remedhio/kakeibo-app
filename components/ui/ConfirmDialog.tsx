@@ -10,6 +10,7 @@ type Props = {
   title: string;
   message?: string;
   confirmLabel: string;
+  cancelLabel?: string;
   loading?: boolean;
   error?: string | null;
   onConfirm: () => void;
@@ -22,6 +23,7 @@ export function ConfirmDialog({
   title,
   message,
   confirmLabel,
+  cancelLabel = 'キャンセル',
   loading,
   error,
   onConfirm,
@@ -39,10 +41,27 @@ export function ConfirmDialog({
       ) : null}
       <Notice message={error} />
       <View style={styles.actions}>
-        <Button title="キャンセル" variant="secondary" onPress={cancel} disabled={loading} style={styles.action} />
+        <Button title={cancelLabel} variant="secondary" onPress={cancel} disabled={loading} style={styles.action} />
         <Button title={confirmLabel} variant="danger" onPress={onConfirm} loading={loading} style={styles.action} />
       </View>
     </ModalSheet>
+  );
+}
+
+type DiscardProps = { visible: boolean; onDiscard: () => void; onCancel: () => void };
+
+/** 保存していない変更を捨ててよいかの確認 */
+export function DiscardDialog({ visible, onDiscard, onCancel }: DiscardProps) {
+  return (
+    <ConfirmDialog
+      visible={visible}
+      title="保存していない変更があります"
+      message="変更を捨てると、元に戻せません。"
+      confirmLabel="変更を捨てる"
+      cancelLabel="編集を続ける"
+      onConfirm={onDiscard}
+      onCancel={onCancel}
+    />
   );
 }
 

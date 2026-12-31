@@ -45,6 +45,8 @@ export function categoryResolver<T extends Category>(categories: T[]) {
   };
 }
 
+export type CategoryLookup = (entry: EntryRow) => { category?: Category; parent?: Category };
+
 export const byOrder = <T extends { order?: number | null; name: string }>(a: T, b: T) =>
   (a.order ?? 0) - (b.order ?? 0) || a.name.localeCompare(b.name, 'ja');
 

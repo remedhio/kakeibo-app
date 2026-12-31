@@ -83,9 +83,11 @@ export async function fetchCategoryAmountTotals(userId: string): Promise<Categor
   return { byCategory: sumAmountsByCategory(rows), uncategorized };
 }
 
-export async function insertEntry(entry: Record<string, unknown>): Promise<void> {
-  const { error } = await supabase.from('entries').insert(entry);
+/** @returns 保存した記録のid */
+export async function insertEntry(entry: Record<string, unknown>): Promise<string> {
+  const { data, error } = await supabase.from('entries').insert(entry).select('id').single();
   if (error) throw error;
+  return data.id;
 }
 
 export async function updateEntry(

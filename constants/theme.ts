@@ -27,7 +27,8 @@ export const colors = {
   controlLine: '#d2d5da',
   inputLine: '#8a8f99',
   emptyDayLine: '#f1f2f4',
-  linkUnderline: '#9ca3af',
+  /** 同じ日の記録を区切る、薄い線 */
+  rowLine: '#f1f2f4',
   focus: '#194afb',
 
   // 文字
@@ -129,9 +130,13 @@ export const layout = {
   compactBreakpoint: 640,
   /** この幅からPC版（左メニュー）にする */
   wideBreakpoint: 900,
+  /** この幅から、収支の表の横に編集欄を並べる */
+  editPanelBreakpoint: 1100,
   menuWidth: 228,
   touchTarget: 44,
   primaryButtonHeight: 48,
   /** PC版の見出しに並ぶ操作部品 */
   smallControl: 36,
+  /** PC版の編集欄の入力と、ボタン */
+  panelControl: 40,
 };

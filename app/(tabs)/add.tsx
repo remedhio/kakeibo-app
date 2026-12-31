@@ -1,39 +1,53 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useIsFocused } from '@react-navigation/native';
 import { EntryForm, EntryFormValues } from '@/components/EntryForm';
 import { ErrorState, LoadingState, Notice, Screen } from '@/components/ui';
 import { useCategories } from '@/hooks/useCategories';
-import { createFixedExpenseEntries, insertEntry } from '@/lib/api/entries';
+import { createFixedExpenseEntries, deleteEntry, insertEntry } from '@/lib/api/entries';
 import { invalidateEntryData } from '@/lib/api/keys';
 import { failureMessage } from '@/lib/errors';
-import { formatCurrency, generateMonthlyDates, toISODate } from '@/lib/format';
+import { formatCurrency, formatMonthDay, generateMonthlyDates, toISODate } from '@/lib/format';
 import { useAuth } from '@/providers/AuthProvider';
 
 const TITLE = '記録を追加';
 const PASSWORD_UPDATED_MESSAGE = 'パスワードを更新しました。新しいパスワードでログインできます。';
 
+type Undo = { id: string; values: EntryFormValues; seriesKey: number };
+type SavedNotice = { message: string; undo?: Undo };
+
+/** 同じ日付で続けて保存した件数と合計。日付を変えるたびに key を変えて、0から数え直す */
+const NEW_SERIES = { key: 0, count: 0, total: 0 };
+
 export default function AddEntryScreen() {
   const { session, passwordUpdated, dismissPasswordUpdated } = useAuth();
   const queryClient = useQueryClient();
-  // ボタンが無効になる前の素早い2回押しで、二重に登録しないため
-  const savingRef = useRef(false);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const focused = useIsFocused();
+  // ボタンが無効になる前の素早い2回押しで、二重に登録・取り消しをしないため
+  const busyRef = useRef(false);
+  const valuesRef = useRef<EntryFormValues>(null);
+  const [notice, setNotice] = useState<SavedNotice | null>(null);
+  const [series, setSeries] = useState(NEW_SERIES);
   const [formKey, setFormKey] = useState(0);
-  // 続けて記録しやすいように、保存したあとも日付と、開いていた親カテゴリは残す
   const [initial, setInitial] = useState<Partial<EntryFormValues>>();
 
+  // 取り消せる間は消さない
   useEffect(() => {
-    if (!successMessage) return;
-    const timer = setTimeout(() => setSuccessMessage(null), 4000);
+    if (!notice || notice.undo) return;
+    const timer = setTimeout(() => setNotice(null), 4000);
     return () => clearTimeout(timer);
-  }, [successMessage, formKey]);
+  }, [notice]);
 
   const userId = session?.user?.id;
   const { data: categories = [], isLoading, isError, refetch } = useCategories();
 
+  const restart = (values: Partial<EntryFormValues>) => {
+    setInitial(values);
+    setFormKey((k) => k + 1);
+  };
+
   const createMutation = useMutation({
-    /** @returns 画面に出す完了の文章 */
-    mutationFn: async (values: EntryFormValues): Promise<string> => {
+    mutationFn: async (values: EntryFormValues): Promise<{ message: string; id?: string }> => {
       const amount = Number(values.amount);
       const name = categories.find((c) => c.id === values.categoryId)?.name ?? '';
       const saved = `${name} ${formatCurrency(amount)} を`;
@@ -49,34 +63,71 @@ export default function AddEntryScreen() {
           note,
           dates: generateMonthlyDates(values.startDate, values.endDate),
         });
-        return `${saved}${insertedCount}件保存しました`;
+        return { message: `${saved}${insertedCount}件保存しました` };
       }
-      await insertEntry({
+      const happenedOn = toISODate(values.selectedDate);
+      const id = await insertEntry({
         type: values.type,
         amount,
-        happened_on: toISODate(values.selectedDate),
+        happened_on: happenedOn,
         category_id: values.categoryId,
         note: values.note.trim() || null,
         user_id: userId!,
       });
-      return `${saved}保存しました`;
+      return { message: `${saved}${formatMonthDay(happenedOn)}に保存しました`, id };
     },
-    onSuccess: (message, { type, selectedParentId, selectedDate }) => {
+    onSuccess: ({ message, id }, values) => {
+      const { type, selectedParentId, selectedDate, amount } = values;
       dismissPasswordUpdated();
-      setSuccessMessage(message);
-      setInitial({ type, selectedParentId, selectedDate });
-      setFormKey((k) => k + 1);
+      // 保存中に画面を離れていたら、離れたときと同じく出さない
+      if (focused) setNotice({ message, undo: id ? { id, values, seriesKey: series.key } : undefined });
+      if (id) setSeries((s) => ({ ...s, count: s.count + 1, total: s.total + Number(amount) }));
+      // 続けて記録しやすいように、保存したあとも日付と、開いていた親カテゴリは残す
+      restart({ type, selectedParentId, selectedDate });
     },
     // 固定費は途中まで登録されて失敗することがあるので、失敗でも取り直す
     onSettled: () => {
-      savingRef.current = false;
+      busyRef.current = false;
       invalidateEntryData(queryClient);
     },
   });
 
+  const undoMutation = useMutation({
+    mutationFn: ({ id }: Undo) => deleteEntry(userId!, id),
+    onSuccess: (_data, { values, seriesKey }) => {
+      const amount = Number(values.amount);
+      setSeries((s) => (s.key === seriesKey ? { ...s, count: s.count - 1, total: s.total - amount } : s));
+      const now = valuesRef.current;
+      if (now && (now.amount || now.note.trim() || now.categoryId)) {
+        // 次の入力を始めていたら、その内容を残す
+        setNotice({ message: '前の記録を取り消しました' });
+      } else {
+        setNotice({ message: '取り消しました。直して保存できます' });
+        restart(values);
+      }
+    },
+    onSettled: () => {
+      busyRef.current = false;
+      invalidateEntryData(queryClient);
+    },
+  });
+
+  // 画面を離れたら消す。取り消しの途中なら、失敗したときにもう一度押せるように残す
+  useEffect(() => {
+    if (!focused && !busyRef.current) setNotice(null);
+  }, [focused]);
+
+  const onUndo = (undo: Undo) => {
+    if (!userId || busyRef.current) return;
+    busyRef.current = true;
+    createMutation.reset();
+    undoMutation.mutate(undo);
+  };
+
   const onSubmit = (values: EntryFormValues) => {
-    if (!userId || savingRef.current) return;
-    savingRef.current = true;
+    if (!userId || busyRef.current) return;
+    busyRef.current = true;
+    undoMutation.reset();
     createMutation.mutate(values);
   };
 
@@ -88,6 +139,7 @@ export default function AddEntryScreen() {
     );
   }
 
+  const undo = notice?.undo;
   return (
     <EntryForm
       key={formKey}
@@ -97,8 +149,19 @@ export default function AddEntryScreen() {
       allowRepeat
       submitLabel="保存"
       loading={createMutation.isPending}
-      submitError={createMutation.isError ? failureMessage('保存に失敗しました', createMutation.error) : null}
-      successMessage={successMessage}
+      submitError={
+        createMutation.isError
+          ? failureMessage('保存に失敗しました', createMutation.error)
+          : undoMutation.isError
+            ? failureMessage('取り消しに失敗しました', undoMutation.error)
+            : null
+      }
+      successMessage={notice?.message}
+      onUndo={undo && (() => onUndo(undo))}
+      undoing={undoMutation.isPending}
+      valuesRef={valuesRef}
+      series={series}
+      onDateChange={() => setSeries((s) => ({ ...NEW_SERIES, key: s.key + 1 }))}
       onSubmit={onSubmit}>
       {passwordUpdated ? <Notice tone="success" message={PASSWORD_UPDATED_MESSAGE} /> : null}
     </EntryForm>
