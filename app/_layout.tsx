@@ -33,10 +33,6 @@ const AppTheme = {
 
 export { ErrorBoundary } from 'expo-router';
 
-export const unstable_settings = {
-  initialRouteName: 'sign-in',
-};
-
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
