@@ -2,6 +2,8 @@
 
 個人・家族向けの収支記録アプリです。Web（Expo）を主ターゲットに、収入・支出の記録、月次ダッシュボード、カテゴリ管理を行います。
 
+**本番**: https://kakeibo-app-ecru.vercel.app
+
 **スコープ**: ログイン済みユーザーの個人データのみ（`household_id IS NULL`）。`households` / `household_members` テーブルは将来用で、世帯共有・招待は未実装です。
 
 ## 5分スタート
@@ -27,8 +29,8 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 
 1. [Supabase](https://supabase.com) でプロジェクトを作成
 2. SQL Editor で `supabase/schema.sql` を実行
-3. 続けて `supabase/migrations/20260828150000_harden_grants_and_member_insert.sql` を実行
-4. **既存 DB をアップグレードする場合**は `supabase/migrations/20260907140000_merge_duplicate_categories_and_unique.sql` を 1 回実行し、続けて `supabase/migrations/20261231150000_require_own_category_refs.sql` を実行
+
+すでに使っているデータベースを更新する場合は、`schema.sql` ではなく [SETUP.md の 3-3](SETUP.md#3-3-すでに使っているデータベースを更新する場合) を見てください。
 
 詳細は [SETUP.md](SETUP.md)。
 
@@ -59,7 +61,7 @@ npm run web
 | [LOCAL_DEV.md](LOCAL_DEV.md) | ローカル開発 |
 | [SECURITY.md](SECURITY.md) | 認証・RLS・Redirect URL |
 | [WEB_DEPLOY.md](WEB_DEPLOY.md) | Vercel / Netlify デプロイ |
-| [MOBILE_SETUP.md](MOBILE_SETUP.md) | Expo Go での確認 |
+| [MOBILE_SETUP.md](MOBILE_SETUP.md) | スマホでの使い方・Expo Go |
 
 ## 技術スタック
 

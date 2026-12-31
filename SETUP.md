@@ -58,26 +58,18 @@
 
 `schema.sql` はテーブル・ビュー・RLS・インデックスをまとめて作成します。アプリが参照するカラム（`categories.parent_id` / `categories.order` など）も含まれます。
 
-### 3-3. 権限マイグレーションを実行
+権限の設定、重複を防ぐ制約、固定費の一括登録の関数も入っているので、新しいデータベースではこれだけで終わりです。
 
-1. SQL Editor で新しいクエリを開く
-2. `supabase/migrations/20260828150000_harden_grants_and_member_insert.sql` の内容をコピーして貼り付け
-3. 「Run」をクリック
+### 3-3. すでに使っているデータベースを更新する場合
 
-`schema.sql` 実行直後でも、このマイグレーションは冪等（何度実行しても同じ結果）です。未ログイン（`anon`）からのテーブルアクセスを閉じ、世帯メンバーの自己加入を防ぎます。詳細は [SECURITY.md](SECURITY.md)。
+`schema.sql` は実行せず、`supabase/migrations/` の SQL を、SQL Editor で上から順に実行します。どれも、もう一度実行して問題ありません。どこまで実行したか分からないときは、4つとも実行してください。
 
-### 3-3a. 既存プロジェクトでカテゴリ重複がある場合（アップグレード時）
-
-テーブルがすでに存在し、過去のバージョンでカテゴリ重複が入っている場合のみ、次を **1 回** 実行します。
-
-1. `supabase/migrations/20260907140000_merge_duplicate_categories_and_unique.sql`
-2. （任意）固定費の原子登録 RPC: `supabase/migrations/20260907140100_create_fixed_expense_rpc.sql`
-
-新規セットアップ（空の DB に `schema.sql` だけ実行した場合）は不要です。`schema.sql` に UNIQUE 制約と RPC が含まれます。
-
-### 3-3b. 既存プロジェクトで、参照するカテゴリを本人のものに限る
-
-`supabase/migrations/20261231150000_require_own_category_refs.sql` を実行します。何度実行しても同じ結果で、既存のデータは変わりません。新規セットアップでは `schema.sql` に含まれるので不要です。
+| ファイル | 内容 |
+|---------|------|
+| `20260828150000_harden_grants_and_member_insert.sql` | 未ログインからのアクセスを閉じ、世帯メンバーの自己加入を防ぐ |
+| `20260907140000_merge_duplicate_categories_and_unique.sql` | 重複したカテゴリをまとめ、重複を防ぐ制約を付ける |
+| `20260907140100_create_fixed_expense_rpc.sql` | 固定費をまとめて登録する。途中で失敗したときに一部だけ残るのを防ぐ |
+| `20261231150000_require_own_category_refs.sql` | 記録とカテゴリが、他人のカテゴリを参照できないようにする |
 
 ### 3-4. 実行結果の確認
 
@@ -126,7 +118,7 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 
 ⚠️ **重要**:
 - `.env` ファイルはGitにコミットしないでください（既に `.gitignore` に含まれているはずです）
-- このファイルには機密情報が含まれています
+- 上の2つは公開される前提の値で、ビルドしたアプリにも入ります。データベースのパスワードや `service_role` キーは書かないでください
 
 ## ステップ5: 動作確認
 
@@ -134,7 +126,8 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 
 ```bash
 cd kakeibo-app
-npm start
+npm install
+npm run web
 ```
 
 ### 5-2. ログイン
@@ -149,7 +142,7 @@ npm start
 
 - カテゴリを追加できるか確認
 - 収支を記録できるか確認
-- ダッシュボードで集計が表示されるか確認
+- 月の合計が表示されるか確認
 
 ## トラブルシューティング
 
@@ -169,14 +162,10 @@ npm start
 - RLS（Row Level Security）ポリシーが正しく設定されているか確認
 - ログインしているか確認
 
-### メール確認が必要な場合
-
-公開の新規登録は無効化してください（[SECURITY.md](SECURITY.md)）。既存ユーザーのパスワード再設定メールだけを使います。
-
 ## アプリのスコープ（個人利用）
 
 このアプリは **ログイン済みユーザーの個人データ**（`household_id IS NULL`）のみを扱います。`households` / `household_members` テーブルは将来用で、世帯共有・招待機能は未実装です。
 
 ## 次のステップ
 
-セットアップ後は [SECURITY.md](SECURITY.md) のチェックリスト（DBパスワードのローテーション、新規登録の無効化、Redirect URL）を完了してください。
+セットアップ後は [SECURITY.md](SECURITY.md) のチェックリスト（新規登録の無効化、Redirect URL など）を完了してください。

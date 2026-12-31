@@ -28,15 +28,16 @@
 
 パスワード再設定メールのリンク先は、**今開いているサイトの origin + `/reset-password`** です。Supabase は、この URL が **Redirect URLs の許可リストに一致しないとリンク先に使いません**。
 
-1. Vercel → プロジェクト → Settings → Domains で、本番ドメインを確認する（以下 `本番ドメイン` と書く）
-2. [URL Configuration](https://supabase.com/dashboard/project/rnycpllyfzndomosxhrb/auth/url-configuration) を開く
-3. **Site URL** を `https://本番ドメイン` にする（末尾スラッシュなし）
-4. **Redirect URLs** を次の行だけにする。ほかの行は消す
+1. [URL Configuration](https://supabase.com/dashboard/project/rnycpllyfzndomosxhrb/auth/url-configuration) を開く
+2. **Site URL** を `https://kakeibo-app-ecru.vercel.app` にする（末尾スラッシュなし）
+3. **Redirect URLs** を次の行だけにする。ほかの行は消す
 
 | 用途 | 貼る値 |
 |------|--------|
-| 本番の再設定画面 | `https://本番ドメイン/reset-password` |
+| 本番の再設定画面 | `https://kakeibo-app-ecru.vercel.app/reset-password` |
 | ローカルで再設定を試すときだけ | `http://localhost:8081/reset-password` |
+
+本番ドメインは Vercel → プロジェクト → Settings → Domains で確認できます。変えたときは、上の2つの設定と、この文書の URL も変えてください。
 
 #### ワイルドカードを使わない
 
@@ -54,11 +55,7 @@ Redirect URLs に `*` を含む `vercel.app` の行があれば**消してくだ
 
 ### 4. データベース権限の適用
 
-`supabase/migrations/20260828150000_harden_grants_and_member_insert.sql` を SQL Editor で実行するか、Supabase CLI でマイグレーションを適用します。
-
-これで未ログイン（`anon`）はテーブルに触れず、世帯メンバーの自己加入もできなくなります。
-
-続けて `supabase/migrations/20261231150000_require_own_category_refs.sql` を実行します。記録とカテゴリが、他人のカテゴリを参照できなくなります。既存のデータは変わりません。
+すでに使っているデータベースには、[SETUP.md の 3-3](SETUP.md#3-3-すでに使っているデータベースを更新する場合) の SQL を順に実行します。未ログイン（`anon`）はテーブルに触れなくなり、世帯メンバーの自己加入と、他人のカテゴリの参照もできなくなります。
 
 ### 5. パスワード変更の保護（推奨）
 
