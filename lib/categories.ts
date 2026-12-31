@@ -77,7 +77,7 @@ export function collapseCategoriesForDisplay<T extends {
   return { categories: [...keptParents, ...keptChildren], idMap };
 }
 
-export async function fetchUserCategories(userId: string): Promise<CategoryRow[]> {
+async function fetchUserCategories(userId: string): Promise<CategoryRow[]> {
   const { data, error } = await supabase
     .from('categories')
     .select('*')
@@ -92,7 +92,7 @@ export async function fetchUserCategories(userId: string): Promise<CategoryRow[]
  * share one in-flight Promise to avoid duplicate inserts.
  * @returns true if any parents were inserted
  */
-export async function ensureParentCategories(userId: string): Promise<boolean> {
+async function ensureParentCategories(userId: string): Promise<boolean> {
   const existing = ensureInFlight.get(userId);
   if (existing) return existing;
 

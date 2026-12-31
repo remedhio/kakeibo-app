@@ -1,6 +1,6 @@
 import { addMonths, generateMonthlyDates, parseMonthValue, toMonthValue } from '@/lib/format';
 
-export const TREND_MONTHS = 12;
+const TREND_MONTHS = 12;
 
 /**
  * 推移グラフの最後の月。ふだんは今月まで出し、それで選んだ月が入らないときだけ、
