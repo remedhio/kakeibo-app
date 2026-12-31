@@ -1,6 +1,4 @@
 import { ThemeProvider, DefaultTheme } from '@react-navigation/native';
-import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
@@ -24,12 +22,12 @@ const AppTheme = {
   ...DefaultTheme,
   colors: {
     ...DefaultTheme.colors,
-    primary: colors.primary,
+    primary: colors.ink,
     background: colors.canvas,
     card: colors.surface,
     text: colors.ink,
-    border: colors.hairline,
-    notification: colors.primary,
+    border: colors.line,
+    notification: colors.danger,
   },
 };
 
@@ -42,22 +40,9 @@ export const unstable_settings = {
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const [loaded, error] = useFonts({
-    ...FontAwesome.font,
-  });
-
   useEffect(() => {
-    if (error) {
-      console.warn('Font loading error:', error);
-      SplashScreen.hideAsync();
-    }
-  }, [error]);
-
-  useEffect(() => {
-    if (loaded || error) {
-      SplashScreen.hideAsync();
-    }
-  }, [loaded, error]);
+    SplashScreen.hideAsync();
+  }, []);
 
   return <RootLayoutNav />;
 }
@@ -90,7 +75,6 @@ function AppStack() {
         <Stack.Screen name="sign-in" options={{ title: 'サインイン', headerShown: false }} />
         <Stack.Screen name="reset-password" options={{ title: 'パスワード再設定', headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal', title: '使い方' }} />
       </Stack>
     </>
   );

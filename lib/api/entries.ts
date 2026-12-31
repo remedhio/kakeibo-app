@@ -1,5 +1,5 @@
 import { withNormalizedCategory } from '@/lib/api/normalize';
-import type { CategoryAmountRow, EntryRow, EntryType, MonthlyCategoryAmount, RawEntryRow } from '@/lib/api/types';
+import type { CategoryAmountRow, EntryRow, EntryType, RawEntryRow } from '@/lib/api/types';
 import { supabase } from '@/lib/supabaseClient';
 
 export function sumAmountsByCategory(rows: CategoryAmountRow[]): Map<string, number> {
@@ -11,30 +11,12 @@ export function sumAmountsByCategory(rows: CategoryAmountRow[]): Map<string, num
   return map;
 }
 
-export async function fetchDashboardEntries(
-  userId: string,
-  startDate: string,
-  endDate: string
-): Promise<EntryRow[]> {
-  const { data, error } = await supabase
-    .from('entries')
-    .select('id, type, amount, happened_on, note, category_id, categories(name)')
-    .eq('user_id', userId)
-    .is('household_id', null)
-    .gte('happened_on', startDate)
-    .lte('happened_on', endDate)
-    .order('happened_on', { ascending: false });
-  if (error) throw error;
-  return (data ?? []).map((row) => withNormalizedCategory(row as RawEntryRow) as EntryRow);
-}
-
 export async function fetchEntriesForMonth(
   userId: string,
   start: string,
-  end: string,
-  filterType: 'all' | EntryType = 'all'
+  end: string
 ): Promise<EntryRow[]> {
-  let q = supabase
+  const { data, error } = await supabase
     .from('entries')
     .select('*, categories(name, parent_id)')
     .eq('user_id', userId)
@@ -43,43 +25,62 @@ export async function fetchEntriesForMonth(
     .lte('happened_on', end)
     .order('happened_on', { ascending: false })
     .order('created_at', { ascending: false });
-  if (filterType !== 'all') q = q.eq('type', filterType);
-  const { data, error } = await q;
   if (error) throw error;
   return (data ?? []).map((row) => withNormalizedCategory(row as RawEntryRow) as EntryRow);
 }
 
-/** Lightweight aggregate for category management (category_id + amount only). */
-export async function fetchCategoryAmountTotals(userId: string): Promise<Map<string, number>> {
+export async function fetchEntry(userId: string, id: string): Promise<EntryRow | null> {
   const { data, error } = await supabase
     .from('entries')
-    .select('category_id, amount')
+    .select('*, categories(name, parent_id)')
     .eq('user_id', userId)
     .is('household_id', null)
-    .not('category_id', 'is', null);
+    .eq('id', id)
+    .maybeSingle();
   if (error) throw error;
-  return sumAmountsByCategory((data ?? []) as CategoryAmountRow[]);
+  return data ? (withNormalizedCategory(data as RawEntryRow) as EntryRow) : null;
 }
 
-export async function fetchCategoryMonthlyAmounts(
+/** 1つのカテゴリの、期間内の記録（新しい順） */
+export async function fetchCategoryEntries(
   userId: string,
-  categoryId: string
-): Promise<MonthlyCategoryAmount[]> {
+  categoryId: string,
+  start: string,
+  end: string
+): Promise<EntryRow[]> {
   const { data, error } = await supabase
     .from('entries')
-    .select('amount, happened_on')
+    .select('id, type, amount, happened_on, note, category_id')
     .eq('user_id', userId)
     .is('household_id', null)
-    .eq('category_id', categoryId);
+    .eq('category_id', categoryId)
+    .gte('happened_on', start)
+    .lte('happened_on', end)
+    .order('happened_on', { ascending: false });
   if (error) throw error;
-  const map = new Map<string, number>();
-  (data ?? []).forEach((row: { amount: number; happened_on: string }) => {
-    const key = String(row.happened_on).slice(0, 7);
-    map.set(key, (map.get(key) || 0) + row.amount);
+  return (data ?? []) as EntryRow[];
+}
+
+export type CategoryTotals = {
+  byCategory: Map<string, number>;
+  /** カテゴリが削除された記録の合計 */
+  uncategorized: Record<EntryType, number>;
+};
+
+/** カテゴリ管理に出す累計 */
+export async function fetchCategoryAmountTotals(userId: string): Promise<CategoryTotals> {
+  const { data, error } = await supabase
+    .from('entries')
+    .select('category_id, amount, type')
+    .eq('user_id', userId)
+    .is('household_id', null);
+  if (error) throw error;
+  const rows = (data ?? []) as (CategoryAmountRow & { type: EntryType })[];
+  const uncategorized = { income: 0, expense: 0 };
+  rows.forEach((row) => {
+    if (!row.category_id) uncategorized[row.type] += row.amount;
   });
-  return Array.from(map.entries())
-    .map(([month, amount]) => ({ month, amount }))
-    .sort((a, b) => a.month.localeCompare(b.month));
+  return { byCategory: sumAmountsByCategory(rows), uncategorized };
 }
 
 export async function insertEntry(entry: Record<string, unknown>): Promise<void> {

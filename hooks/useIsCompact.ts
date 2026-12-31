@@ -1,17 +1,11 @@
-import { useEffect, useState } from 'react';
-import { Dimensions } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 import { layout } from '@/constants/theme';
 
 export function useIsCompact(breakpoint = layout.compactBreakpoint) {
-  const [compact, setCompact] = useState(() => Dimensions.get('window').width < breakpoint);
+  return useWindowDimensions().width < breakpoint;
+}
 
-  useEffect(() => {
-    const onChange = ({ window }: { window: { width: number } }) => {
-      setCompact(window.width < breakpoint);
-    };
-    const sub = Dimensions.addEventListener('change', onChange);
-    return () => sub.remove();
-  }, [breakpoint]);
-
-  return compact;
+/** PC版（左メニュー）の幅か */
+export function useIsWide() {
+  return !useIsCompact(layout.wideBreakpoint);
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { validateEntryForm } from './entryForm';
+import { parseAmountInput, validateEntryForm } from './entryForm';
 
 const valid = {
   amount: '1200',
@@ -30,5 +30,11 @@ describe('validateEntryForm', () => {
     const reversed = { ...valid, startDate: valid.endDate, endDate: valid.startDate };
     assert.equal(validateEntryForm(reversed), null);
     assert.equal(validateEntryForm({ ...reversed, isFixedExpense: true })?.field, 'period');
+  });
+});
+
+describe('parseAmountInput', () => {
+  it('keeps only the yen digits, including full-width ones', () => {
+    assert.deepEqual(['1,200', '１２００', '¥0500', 'abc', '1,200.53'].map(parseAmountInput), ['1200', '1200', '500', '', '1200']);
   });
 });

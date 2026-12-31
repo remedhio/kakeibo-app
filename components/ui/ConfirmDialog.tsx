@@ -1,5 +1,6 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { colors, fonts, spacing, typography } from '@/constants/theme';
+import { StyleSheet, View } from 'react-native';
+import { spacing } from '@/constants/theme';
+import { AppText } from './AppText';
 import { Button } from './Button';
 import { ModalSheet } from './ModalSheet';
 import { Notice } from './Notice';
@@ -31,22 +32,21 @@ export function ConfirmDialog({
   };
   return (
     <ModalSheet visible={visible} title={title} onClose={cancel}>
-      {message ? <Text style={styles.message}>{message}</Text> : null}
+      {message ? (
+        <AppText variant="body" color="body">
+          {message}
+        </AppText>
+      ) : null}
       <Notice message={error} />
       <View style={styles.actions}>
-        <Button title="キャンセル" variant="secondary" onPress={cancel} disabled={loading} style={{ flex: 1 }} />
-        <Button title={confirmLabel} variant="danger" onPress={onConfirm} loading={loading} style={{ flex: 1 }} />
+        <Button title="キャンセル" variant="secondary" onPress={cancel} disabled={loading} style={styles.action} />
+        <Button title={confirmLabel} variant="danger" onPress={onConfirm} loading={loading} style={styles.action} />
       </View>
     </ModalSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  message: {
-    fontFamily: fonts.sans,
-    fontSize: typography.bodyMd.fontSize,
-    lineHeight: typography.bodyMd.lineHeight,
-    color: colors.body,
-  },
-  actions: { flexDirection: 'row', gap: spacing.xs },
+  actions: { flexDirection: 'row', gap: spacing.sm },
+  action: { flex: 1, minHeight: 48 },
 });

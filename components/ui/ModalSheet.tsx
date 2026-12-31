@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { colors, fonts, layout, radius, spacing, typography } from '@/constants/theme';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { colors, layout, radius, spacing } from '@/constants/theme';
 import { useIsCompact } from '@/hooks/useIsCompact';
+import { AppText } from './AppText';
+import { Icon } from './Icon';
+import { Tap } from './Tap';
 
 type Props = {
   visible: boolean;
@@ -13,21 +16,16 @@ type Props = {
 export function ModalSheet({ visible, title, onClose, children }: Props) {
   const compact = useIsCompact();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal aria-label={title} visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={[styles.overlay, compact && styles.overlayCompact]}>
         <View style={[styles.sheet, compact && styles.sheetCompact]}>
           <View style={styles.header}>
-            <Text style={[styles.title, compact && styles.titleCompact]} numberOfLines={2}>
+            <AppText variant="title" heading={2} style={{ flex: 1 }}>
               {title}
-            </Text>
-            <TouchableOpacity
-              onPress={onClose}
-              hitSlop={16}
-              style={styles.closeBtn}
-              accessibilityRole="button"
-              accessibilityLabel="閉じる">
-              <Text style={styles.close}>×</Text>
-            </TouchableOpacity>
+            </AppText>
+            <Tap onPress={onClose} style={styles.closeBtn} label="閉じる">
+              <Icon name="close" />
+            </Tap>
           </View>
           <ScrollView
             style={styles.body}
@@ -50,7 +48,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   overlayCompact: {
-    padding: spacing.xs,
+    padding: 0,
     justifyContent: 'flex-end',
   },
   sheet: {
@@ -58,9 +56,7 @@ const styles = StyleSheet.create({
     maxWidth: 560,
     maxHeight: '85%',
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.hairline,
+    borderRadius: radius.card,
     overflow: 'hidden',
   },
   sheetCompact: {
@@ -76,31 +72,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.base,
     paddingVertical: spacing.sm,
     borderBottomWidth: 1,
-    borderBottomColor: colors.hairline,
+    borderBottomColor: colors.line,
     minHeight: layout.touchTarget + 8,
-  },
-  title: {
-    fontFamily: fonts.sans,
-    fontSize: typography.displaySm.fontSize,
-    fontWeight: typography.displaySm.fontWeight,
-    letterSpacing: typography.displaySm.letterSpacing,
-    color: colors.ink,
-    flex: 1,
-  },
-  titleCompact: {
-    fontSize: typography.titleMd.fontSize,
-    letterSpacing: 0,
   },
   closeBtn: {
     width: layout.touchTarget,
     height: layout.touchTarget,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  close: {
-    fontSize: 28,
-    color: colors.muted,
-    lineHeight: 28,
   },
   body: { flexGrow: 0 },
   bodyContent: { padding: spacing.base, gap: spacing.base, paddingBottom: spacing.xl },

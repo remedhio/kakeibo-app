@@ -1,11 +1,29 @@
 export function formatCurrency(amount: number): string {
-  return `¥${Math.round(amount).toLocaleString('ja-JP')}`;
+  const yen = Math.round(amount);
+  return `${yen < 0 ? '-' : ''}¥${Math.abs(yen).toLocaleString('ja-JP')}`;
 }
 
-export function formatDate(date: Date | string): string {
-  const d = typeof date === 'string' ? new Date(date) : date;
-  if (Number.isNaN(d.getTime())) return String(date);
-  return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+/** 収入は +、支出は - を付ける */
+export function formatSigned(amount: number): string {
+  return `${Math.round(amount) > 0 ? '+' : ''}${formatCurrency(amount)}`;
+}
+
+/** カレンダーの1日分。狭い画面では、10万円以上を「13.0万」にする */
+export function formatDayAmount(net: number, compact: boolean): string {
+  const amount = Math.abs(Math.round(net));
+  const text =
+    compact && amount >= 100000 ? `${(amount / 10000).toFixed(1)}万` : amount.toLocaleString('ja-JP');
+  return `${net > 0 ? '+' : ''}${text}`;
+}
+
+/** '2026-12-29' → '12月29日（火）' */
+export function formatDay(iso: string): string {
+  const d = new Date(`${iso}T00:00:00`);
+  return `${d.getMonth() + 1}月${d.getDate()}日（${'日月火水木金土'[d.getDay()]}）`;
+}
+
+export function addMonths(date: Date, delta: number): Date {
+  return new Date(date.getFullYear(), date.getMonth() + delta, 1);
 }
 
 export function formatMonth(date: Date): string {
@@ -48,20 +66,6 @@ export function generateMonthlyDates(start: Date, end: Date): string[] {
     cursor.setMonth(cursor.getMonth() + 1);
   }
   return dates;
-}
-
-/** 最初の月から最後の月まで、記録のない月を0円で補う（month は 'YYYY-MM' の昇順） */
-export function fillMissingMonths(
-  rows: Array<{ month: string; amount: number }>
-): Array<{ month: string; amount: number }> {
-  if (rows.length === 0) return [];
-  const amounts = new Map(rows.map((r) => [r.month, r.amount]));
-  const first = parseMonthValue(rows[0].month);
-  const last = parseMonthValue(rows[rows.length - 1].month);
-  return generateMonthlyDates(first, last).map((date) => {
-    const month = date.slice(0, 7);
-    return { month, amount: amounts.get(month) ?? 0 };
-  });
 }
 
 export const EXPENSE_PARENT_ORDER = ['固定費', '変動費', '特別費', '投資'] as const;
