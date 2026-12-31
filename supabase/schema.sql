@@ -10,7 +10,8 @@
 --   2. Run supabase/migrations/20260828150000_harden_grants_and_member_insert.sql
 --   (schema.sql includes category unique indexes; existing DBs should run
 --    supabase/migrations/20260907140000_merge_duplicate_categories_and_unique.sql
---    once to merge legacy duplicates before the indexes exist.)
+--    once to merge legacy duplicates before the indexes exist, and
+--    supabase/migrations/20261231150000_require_own_category_refs.sql.)
 --
 -- Household sharing tables exist for future use; the app currently uses only rows
 -- where household_id IS NULL (personal mode).
@@ -152,6 +153,43 @@ drop policy if exists entries_delete_personal on public.entries;
 create policy entries_delete_personal
   on public.entries for delete
   using (auth.uid() = user_id and household_id is null);
+
+-- 参照するカテゴリも本人のものに限る（外部キーは行レベルセキュリティを通らないため）。
+-- migration 20261231150000_* と同じ内容。
+
+drop policy if exists categories_insert_own_parent on public.categories;
+create policy categories_insert_own_parent
+  on public.categories as restrictive for insert
+  with check (
+    parent_id is null
+    or exists (select 1 from public.categories p where p.id = categories.parent_id and p.user_id = auth.uid())
+  );
+
+drop policy if exists categories_update_own_parent on public.categories;
+create policy categories_update_own_parent
+  on public.categories as restrictive for update
+  using (true)
+  with check (
+    parent_id is null
+    or exists (select 1 from public.categories p where p.id = categories.parent_id and p.user_id = auth.uid())
+  );
+
+drop policy if exists entries_insert_own_category on public.entries;
+create policy entries_insert_own_category
+  on public.entries as restrictive for insert
+  with check (
+    category_id is null
+    or exists (select 1 from public.categories c where c.id = entries.category_id and c.user_id = auth.uid())
+  );
+
+drop policy if exists entries_update_own_category on public.entries;
+create policy entries_update_own_category
+  on public.entries as restrictive for update
+  using (true)
+  with check (
+    category_id is null
+    or exists (select 1 from public.categories c where c.id = entries.category_id and c.user_id = auth.uid())
+  );
 
 -- Household tables: minimal policies for future sharing. The app does not call these yet.
 -- members_insert is intentionally NOT created; see harden migration.
