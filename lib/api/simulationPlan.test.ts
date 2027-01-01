@@ -33,14 +33,14 @@ describe('simulationPlanApi', () => {
 
   it('updates only the revision it has read, and keeps the plan out of the URL', async () => {
     const requests = stubFetch(200, { ...stored, revision: 4 });
-    assert.equal((await api.update({ salary: 12345 }, row))?.revision, 4);
+    assert.equal((await api.update({ salary: 98765 }, row))?.revision, 4);
     const [{ method, query, body }] = requests;
     assert.equal(method, 'PATCH');
     assert.match(query, /user_id=eq\.user-1/);
     assert.match(query, /revision=eq\.3/);
     assert.ok(query.includes(`updated_at=eq.${stored.updated_at}`));
-    assert.ok(!query.includes('12345'));
-    assert.deepEqual(body, { data: { salary: 12345 } });
+    assert.ok(!query.includes('98765'));
+    assert.deepEqual(body, { data: { salary: 98765 } });
   });
 
   it('returns null when another device has saved first', async () => {
