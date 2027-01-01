@@ -21,14 +21,14 @@ import { useEntryPanel } from '@/hooks/useEntryPanel';
 import { useFlash } from '@/hooks/useFlash';
 import { useIsCompact, useIsWide } from '@/hooks/useIsCompact';
 import { useMonthEntries } from '@/hooks/useMonthEntries';
-import type { EntryRow, EntryType } from '@/lib/api/types';
+import type { EntryRow } from '@/lib/api/types';
 import { formatCurrency, parseMonthValue, sortParentCategories, toMonthValue } from '@/lib/format';
-import { UNCATEGORIZED, categoryResolver, groupByParent, netAmount, sumAmounts } from '@/lib/summary';
+import { UNCATEGORIZED, categoryResolver, groupByParent, groupKind, moneyKind, moneyTotals, type MoneyKind } from '@/lib/summary';
 import { trendParams } from '@/lib/trend';
 
 const TITLE = '収支記録';
 
-type TypeFilter = 'all' | EntryType;
+type TypeFilter = 'all' | MoneyKind;
 /** 親カテゴリのid。null は未分類、undefined は絞り込みなし */
 type ParentFilter = string | null | undefined;
 
@@ -66,10 +66,16 @@ export default function EntriesScreen() {
     navigation.setParams({ month: undefined });
   }, [params.month, navigation]);
 
-  const parentGroups = type === 'all' ? [] : groupByParent(entries, categories, type);
+  const totals = moneyTotals(entries, resolve);
+  // 投資は親カテゴリが1つだけなので、さらに絞り込むボタンは出さない
+  const entryType = type === 'income' ? 'income' : 'expense';
+  const hasParentChips = type === 'spending' || type === 'income';
+  const parentGroups = hasParentChips
+    ? groupByParent(entries, categories, entryType).filter((g) => groupKind(g) === type)
+    : [];
   const visible = entries.filter(
     (e) =>
-      (type === 'all' || e.type === type) &&
+      (type === 'all' || moneyKind(e, resolve) === type) &&
       (parentId === undefined || (resolve(e).parent?.id ?? null) === parentId)
   );
   const categoryGroups = (['expense', 'income'] as const).flatMap((t) => groupByParent(visible, categories, t));
@@ -83,15 +89,16 @@ export default function EntriesScreen() {
   const openEdit = (entry: EntryRow) => router.navigate({ pathname: '/(tabs)/edit', params: { id: entry.id } });
 
   const segments: { value: TypeFilter; label: string; amount: number }[] = [
-    { value: 'all', label: 'すべて（差額）', amount: netAmount(entries) },
-    { value: 'expense', label: '支出', amount: sumAmounts(entries, 'expense') },
-    { value: 'income', label: '収入', amount: sumAmounts(entries, 'income') },
+    { value: 'all', label: '差額', amount: totals.rest },
+    { value: 'spending', label: '支出', amount: totals.spending },
+    { value: 'investment', label: '投資', amount: totals.investment },
+    { value: 'income', label: '収入', amount: totals.income },
   ];
 
   // 絞り込んだまま月を変えると、その親カテゴリの記録がないことがある。選択中のボタンは残す
-  const parentChips = type === 'all' ? [] : [
-    { id: undefined as ParentFilter, name: 'すべて', amount: sumAmounts(entries, type) },
-    ...sortParentCategories(categories.filter((c) => c.type === type && c.parent_id === null), type)
+  const parentChips = !hasParentChips ? [] : [
+    { id: undefined as ParentFilter, name: 'すべて', amount: totals[type] },
+    ...sortParentCategories(categories.filter((c) => c.parent_id === null && groupKind(c) === type), entryType)
       .map((c) => ({ id: c.id as ParentFilter, name: c.name, amount: parentGroups.find((g) => g.id === c.id)?.total ?? 0 })),
     ...(parentId === null || parentGroups.some((g) => g.id === null)
       ? [{ id: null as ParentFilter, name: UNCATEGORIZED, amount: parentGroups.find((g) => g.id === null)?.total ?? 0 }]
@@ -116,7 +123,7 @@ export default function EntriesScreen() {
               <AppText variant="caption" color="body" numberOfLines={1}>
                 {s.label}
               </AppText>
-              <AppText variant="item" numberOfLines={1} style={styles.segmentAmount}>
+              <AppText variant="item" numberOfLines={1} style={[styles.segmentAmount, !wide && amount.length > 8 && styles.segmentAmountLong]}>
                 {amount}
               </AppText>
             </Tap>
@@ -124,7 +131,7 @@ export default function EntriesScreen() {
         })}
       </View>
 
-      {ready && type !== 'all' ? (
+      {ready && hasParentChips ? (
         <View style={styles.chips}>
           {parentChips.map((chip) => {
             const selected = chip.id === parentId;
@@ -258,7 +265,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  segmentAmount: { fontSize: 16 },
+  segmentAmount: { fontSize: 15, letterSpacing: -0.3 },
+  // 4つ並ぶので、100万円以上でも切れないように小さくする
+  segmentAmountLong: { fontSize: 12, letterSpacing: -0.4 },
   selected: { backgroundColor: colors.selected },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: {

@@ -50,5 +50,11 @@ done
 require "simulation_plans RLS" 'alter table public\.simulation_plans enable row level security'
 require "simulation_plans anon revoke" 'revoke all on table public\.simulation_plans from anon'
 require "simulation_plans revision trigger" 'create trigger simulation_plans_set_revision'
+require "monthly_budgets table" 'create table if not exists public\.monthly_budgets'
+for policy in select insert update delete; do
+  require "monthly_budgets_${policy}_own policy" "create policy monthly_budgets_${policy}_own"
+done
+require "monthly_budgets RLS" 'alter table public\.monthly_budgets enable row level security'
+require "monthly_budgets anon revoke" 'revoke all on table public\.monthly_budgets from anon'
 
 echo "Schema validation passed."

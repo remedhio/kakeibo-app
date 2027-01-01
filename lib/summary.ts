@@ -2,6 +2,8 @@ import type { EntryRow, EntryType } from '@/lib/api/types';
 import { sortParentCategories } from '@/lib/format';
 
 export const UNCATEGORIZED = '未分類';
+/** 支出として記録するが、使ったお金とは分けて数える親カテゴリ */
+export const INVESTMENT = '投資';
 
 type Category = {
   id: string;
@@ -43,6 +45,30 @@ export function categoryResolver<T extends Category>(categories: T[]) {
     if (!category) return {};
     return { category, parent: category.parent_id ? byId.get(category.parent_id) : category };
   };
+}
+
+/** 画面で分けて見せる3つの種類 */
+export type MoneyKind = 'income' | 'spending' | 'investment';
+
+export const groupKind = (group: { type: EntryType; name: string }): MoneyKind =>
+  group.type === 'income' ? 'income' : group.name === INVESTMENT ? 'investment' : 'spending';
+
+/** 記録が収入、支出、投資のどれか。未分類の支出は、支出にする */
+export function moneyKind(entry: EntryRow, resolve: CategoryLookup): MoneyKind {
+  return groupKind({ type: entry.type, name: resolve(entry).parent?.name ?? UNCATEGORIZED });
+}
+
+export type MoneyTotals = Record<MoneyKind, number> & {
+  /** 収入 − 支出 − 投資 */
+  rest: number;
+};
+
+export function moneyTotals(entries: EntryRow[], resolve: CategoryLookup): MoneyTotals {
+  const totals = { income: 0, spending: 0, investment: 0 };
+  entries.forEach((entry) => {
+    totals[moneyKind(entry, resolve)] += entry.amount;
+  });
+  return { ...totals, rest: totals.income - totals.spending - totals.investment };
 }
 
 export type CategoryLookup = (entry: EntryRow) => { category?: Category; parent?: Category };

@@ -6,7 +6,7 @@ import { colors, radius, spacing } from '@/constants/theme';
 import { useIsWide } from '@/hooks/useIsCompact';
 import type { EntryRow } from '@/lib/api/types';
 import { formatCurrency, formatDay, formatDayAmount, formatSigned, toISODate } from '@/lib/format';
-import { UNCATEGORIZED, categoryResolver, netAmount, sumAmounts } from '@/lib/summary';
+import { UNCATEGORIZED, categoryResolver, moneyKind, moneyTotals } from '@/lib/summary';
 
 const HIGH_SPEND = 10000;
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
@@ -20,6 +20,7 @@ type Props = {
 /** 月を変えたら選んだ日を戻すため、使う側で key に月を渡す */
 export function Calendar({ month, entries, categories }: Props) {
   const wide = useIsWide();
+  const resolve = categoryResolver(categories);
   const byDay = new Map<string, EntryRow[]>();
   entries.forEach((e) => byDay.set(e.happened_on, [...(byDay.get(e.happened_on) ?? []), e]));
 
@@ -43,11 +44,16 @@ export function Calendar({ month, entries, categories }: Props) {
   const renderDay = (iso: string | null, index: number) => {
     if (!iso) return <View key={`blank${index}`} style={styles.blank} />;
     const rows = byDay.get(iso) ?? [];
-    const income = sumAmounts(rows, 'income');
-    const expense = sumAmounts(rows, 'expense');
-    const net = income - expense;
+    const { income, spending, investment } = moneyTotals(rows, resolve);
+    const net = income - spending;
+    // 投資だけの日は、使ったお金がないので金額の代わりに「投資」と出す
+    const onlyInvestment = investment > 0 && !income && !spending;
     const on = iso === selected;
-    const spoken = [income ? `収入${formatCurrency(income)}` : '', expense ? `支出${formatCurrency(expense)}` : '']
+    const spoken = [
+      income ? `収入${formatCurrency(income)}` : '',
+      spending ? `支出${formatCurrency(spending)}` : '',
+      investment ? `投資${formatCurrency(investment)}` : '',
+    ]
       .filter(Boolean)
       .join(' ');
     return (
@@ -61,14 +67,14 @@ export function Calendar({ month, entries, categories }: Props) {
           styles.cell,
           wide && { height: 60 },
           rows.length > 0 && { borderColor: colors.line },
-          expense >= HIGH_SPEND && { backgroundColor: colors.highSpendDay },
+          spending >= HIGH_SPEND && { backgroundColor: colors.highSpendDay },
           on && styles.cellSelected,
         ]}>
         <AppText variant="label" color={rows.length ? 'ink' : 'muted'} style={styles.day}>
           {Number(iso.slice(8))}
         </AppText>
         <AppText color={net > 0 ? 'income' : 'expense'} numberOfLines={1} style={[styles.amount, wide && { fontSize: 12 }]}>
-          {rows.length ? formatDayAmount(net, !wide) : ''}
+          {onlyInvestment ? '投資' : rows.length ? formatDayAmount(net, !wide) : ''}
         </AppText>
       </Tap>
     );
@@ -114,6 +120,7 @@ export function Calendar({ month, entries, categories }: Props) {
 
 function DayDetail({ day, rows, categories }: { day: string; rows: EntryRow[]; categories: Props['categories'] }) {
   const resolve = categoryResolver(categories);
+  const { income, spending } = moneyTotals(rows, resolve);
   return (
     <Group
       header={
@@ -122,7 +129,7 @@ function DayDetail({ day, rows, categories }: { day: string; rows: EntryRow[]; c
             {formatDay(day)}
           </AppText>
           <AppText variant="label" strong>
-            {formatSigned(netAmount(rows))}
+            {formatSigned(income - spending)}
           </AppText>
         </>
       }>
@@ -130,6 +137,9 @@ function DayDetail({ day, rows, categories }: { day: string; rows: EntryRow[]; c
         {rows.map((entry, index) => {
           const { category, parent } = resolve(entry);
           const name = category?.name ?? UNCATEGORIZED;
+          const note = [moneyKind(entry, resolve) === 'investment' ? '支出に含みません' : '', entry.note]
+            .filter(Boolean)
+            .join(' ');
           const amount = formatSigned(entry.type === 'income' ? entry.amount : -entry.amount);
           return (
             <Tap
@@ -142,7 +152,7 @@ function DayDetail({ day, rows, categories }: { day: string; rows: EntryRow[]; c
                 {name}
               </AppText>
               <AppText variant="caption" color="muted" numberOfLines={2} style={{ flex: 1, minWidth: 0 }}>
-                {entry.note}
+                {note}
               </AppText>
               <AppText variant="item" color={entry.type} style={{ flexShrink: 0 }}>
                 {amount}
