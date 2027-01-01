@@ -62,6 +62,14 @@ export const colors = {
   chartMonth: '#c4c7cd',
   chartSelectedMonth: '#ea580c',
   chartBaseline: '#8a8f99',
+
+  // 将来の見通しのグラフ
+  futureCutback: '#c2410c',
+  futureInvestment: '#d99a00',
+  futureCash: '#15803d',
+  futureRange: '#f3dfac',
+  futureMiddle: '#9a6b00',
+  futurePaidIn: '#6b7280',
 };
 
 /** 親カテゴリの色。隣り合っても見分けられることを確認済みなので、変えるときは再確認する */
