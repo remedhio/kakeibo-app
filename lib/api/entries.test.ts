@@ -139,6 +139,19 @@ describe('createFixedExpenseEntries', () => {
     assert.deepEqual(requests.map((r) => r.call), [CHECK]);
   });
 
+  it('continues a repeat unless the continuation is already registered', async () => {
+    const more = { ...params, after: '2025-12-31' };
+    const first = { id: 'a', happened_on: '2025-12-31' };
+    const requests = stubFetch({ status: 200, body: [first] }, { status: 200, body: 3 });
+    assert.equal(await createFixedExpenseEntries(more), 3);
+    assert.deepEqual(requests.map((r) => r.call), [CHECK, RPC]);
+
+    mock.restoreAll();
+    const again = stubFetch({ status: 200, body: [first, { id: 'b', happened_on: '2026-01-31' }] });
+    assert.equal(await createFixedExpenseEntries(more), 1);
+    assert.deepEqual(again.map((r) => r.call), [CHECK]);
+  });
+
   it('registers nothing when it cannot tell whether an earlier attempt did', async () => {
     const requests = stubFetch(new TypeError('Failed to fetch'));
     await assert.rejects(createFixedExpenseEntries(params), { message: /Failed to fetch/ });

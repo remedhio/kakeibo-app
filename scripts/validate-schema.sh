@@ -56,5 +56,11 @@ for policy in select insert update delete; do
 done
 require "monthly_budgets RLS" 'alter table public\.monthly_budgets enable row level security'
 require "monthly_budgets anon revoke" 'revoke all on table public\.monthly_budgets from anon'
+require "finished_repeats table" 'create table if not exists public\.finished_repeats'
+for policy in select insert update delete; do
+  require "finished_repeats_${policy}_own policy" "create policy finished_repeats_${policy}_own"
+done
+require "finished_repeats RLS" 'alter table public\.finished_repeats enable row level security'
+require "finished_repeats anon revoke" 'revoke all on table public\.finished_repeats from anon'
 
 echo "Schema validation passed."

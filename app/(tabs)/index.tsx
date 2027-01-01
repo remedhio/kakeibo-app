@@ -4,6 +4,8 @@ import { router } from 'expo-router';
 import { Breakdown } from '@/components/home/Breakdown';
 import { Calendar } from '@/components/home/Calendar';
 import { BudgetCard } from '@/components/home/BudgetCard';
+import { CompareCard } from '@/components/home/CompareCard';
+import { RepeatEndCard } from '@/components/home/RepeatEndCard';
 import { FutureLink, MoneyCard } from '@/components/home/Totals';
 import {
   AppText,
@@ -21,6 +23,7 @@ import { layout, spacing } from '@/constants/theme';
 import { useIsWide } from '@/hooks/useIsCompact';
 import { useFlash } from '@/hooks/useFlash';
 import { useMonthEntries } from '@/hooks/useMonthEntries';
+import { useToday } from '@/hooks/useToday';
 import { useSignOut } from '@/hooks/useSignOut';
 import { formatMonth, toMonthValue } from '@/lib/format';
 import { categoryResolver, groupByParent, moneyTotals } from '@/lib/summary';
@@ -33,7 +36,9 @@ export default function DashboardScreen() {
   const flash = useFlash();
   const { entries, categories, isLoading, isError, retry } = useMonthEntries(month);
 
-  const totals = moneyTotals(entries, categoryResolver(categories));
+  const today = useToday();
+  const resolve = categoryResolver(categories);
+  const totals = moneyTotals(entries, resolve);
   const expenseGroups = groupByParent(entries, categories, 'expense');
   const incomeGroups = groupByParent(entries, categories, 'income');
   const monthKey = toMonthValue(month);
@@ -62,10 +67,12 @@ export default function DashboardScreen() {
       {isError ? <ErrorState onRetry={retry} /> : null}
       {!isLoading && !isError ? (
         <View style={{ gap: wide ? 20 : spacing.sm }}>
+          {monthKey === today.slice(0, 7) ? <RepeatEndCard resolve={resolve} /> : null}
           <View style={wide ? styles.cards : { gap: spacing.sm }}>
             <BudgetCard month={month} expenseGroups={expenseGroups} />
             <MoneyCard totals={totals} month={month} />
           </View>
+          <CompareCard key={`compare${monthKey}`} month={month} entries={entries} />
           <FutureLink />
           {entries.length > 0 ? (
             <>

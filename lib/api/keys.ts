@@ -7,6 +7,11 @@ export const queryKeys = {
   entries: (userId?: string, start?: string) => ['entries', userId, start] as const,
   /** start の月から今月ごろまでの全記録。平均や、よく使う組み合わせに使う */
   recentEntries: (userId?: string, start?: string) => ['entries', userId, 'recent', start] as const,
+  /** 全部の期間の記録。探す画面に使う */
+  allEntries: (userId?: string) => ['entries', userId, 'all'] as const,
+  /** start の月からあとの、くり返しの記録 */
+  repeats: (userId?: string, start?: string) => ['entries', userId, 'repeats', start] as const,
+  finishedRepeats: (userId?: string) => ['finishedRepeats', userId] as const,
   budgets: (userId?: string) => ['budgets', userId] as const,
   entry: (userId?: string, id?: string) => ['entry', userId, id] as const,
   categoryEntries: (userId?: string, categoryId?: string, start?: string) =>

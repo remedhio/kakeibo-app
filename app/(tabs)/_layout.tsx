@@ -28,6 +28,8 @@ export default function TabLayout() {
         <Tabs.Screen name="trend" options={{ title: 'カテゴリの推移', href: null }} />
         <Tabs.Screen name="edit" options={{ title: '記録を編集', href: null }} />
         <Tabs.Screen name="budget" options={{ title: '月の予算', href: null }} />
+        <Tabs.Screen name="extend" options={{ title: '続きを登録', href: null }} />
+        <Tabs.Screen name="search" options={{ title: '記録を探す', href: null }} />
         <Tabs.Screen name="future" options={{ title: '将来の見通し', href: null }} />
         <Tabs.Screen name="invest" options={{ title: '資産運用', href: null }} />
         <Tabs.Screen name="life" options={{ title: 'ライフプラン', href: null }} />
