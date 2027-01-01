@@ -11,7 +11,7 @@
     "preview:web": "npx expo export --platform web && npx serve dist",
     "validate:schema": "bash scripts/validate-schema.sh",
     "typecheck": "tsc --noEmit",
-    "test": "npx tsx --test lib/categories.test.ts lib/api/normalize.test.ts lib/api/entries.test.ts lib/format.test.ts lib/entryForm.test.ts lib/repeat.test.ts lib/errors.test.ts lib/summary.test.ts lib/trend.test.ts lib/resetLink.test.ts"
+    "test": "npx tsx --test lib/categories.test.ts lib/api/normalize.test.ts lib/api/entries.test.ts lib/format.test.ts lib/entryForm.test.ts lib/repeat.test.ts lib/errors.test.ts lib/summary.test.ts lib/trend.test.ts lib/resetLink.test.ts lib/simulation/tax.test.ts lib/simulation/leave.test.ts lib/simulation/assets.test.ts lib/simulation/investment.test.ts lib/simulation/lifePlan.test.ts"
   },
   "dependencies": {
     "@react-native-community/datetimepicker": "8.4.4",
