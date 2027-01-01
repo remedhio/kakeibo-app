@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>将来の見通し</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Inter:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+a{color:#111111;text-decoration:none}a:hover{color:#111111}
+button{font:inherit;color:inherit;cursor:pointer}input{font:inherit;color:inherit}
+button:hover:not(:disabled),a:hover{filter:brightness(.96)}button:disabled{cursor:default}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #194afb;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 390px; height: 1830px; overflow-y: auto; box-sizing: border-box; background: #ffffff; color: #111111; font-family: Geist, 'Noto Sans JP', 'Hiragino Sans', system-ui, sans-serif; font-size: 14px; line-height: 1.5; font-variant-numeric: tabular-nums; display: flex; flex-direction: column">
+<header style="padding: 8px 16px 8px 6px; display: flex; align-items: center; gap: 2px; border-bottom: 1px solid #e5e7eb"><a href="Main.dc.html" aria-label="ホームに戻る" style="width: 44px; height: 44px; border: 0; border-radius: 8px; background: transparent; display: grid; place-items: center; flex: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111111" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M15 5l-7 7 7 7"/></svg></a><h1 style="margin: 0; font-size: 18px; font-weight: 600">将来の見通し</h1></header>
+<main style="padding: 12px 16px 28px; display: flex; flex-direction: column; gap: 12px">
+<div style="padding: 4px; border: 1px solid #e5e7eb; border-radius: 10px; display: flex; gap: 4px"><a href="Future.dc.html" aria-current="page" style="flex: 1; height: 44px; border-radius: 7px; display: grid; place-items: center; font-size: 14px; font-weight: 500; background: #111111; color: #ffffff">家計全体</a><a href="Invest.dc.html" style="flex: 1; height: 44px; border-radius: 7px; display: grid; place-items: center; font-size: 14px; font-weight: 500; ">資産運用</a><a href="Life.dc.html" style="flex: 1; height: 44px; border-radius: 7px; display: grid; place-items: center; font-size: 14px; font-weight: 500; ">ライフプラン</a></div>
+<div style="display: flex; gap: 4px"><button onClick="{{ y1.pick }}" aria-pressed="{{ y1.on }}" style="flex: 1; height: 44px; border: 0; border-radius: 6px; font-size: 15px; font-weight: 500; background: {{ y1.bg }}">1年後</button><button onClick="{{ y5.pick }}" aria-pressed="{{ y5.on }}" style="flex: 1; height: 44px; border: 0; border-radius: 6px; font-size: 15px; font-weight: 500; background: {{ y5.bg }}">5年後</button><button onClick="{{ y10.pick }}" aria-pressed="{{ y10.on }}" style="flex: 1; height: 44px; border: 0; border-radius: 6px; font-size: 15px; font-weight: 500; background: {{ y10.bg }}">10年後</button><button onClick="{{ y20.pick }}" aria-pressed="{{ y20.on }}" style="flex: 1; height: 44px; border: 0; border-radius: 6px; font-size: 15px; font-weight: 500; background: {{ y20.bg }}">20年後</button></div>
+<section style="border: 1px solid #e5e7eb; border-radius: 16px; background: #ffffff; box-sizing: border-box; padding: 16px 20px 18px">
+<div style="color: #5e5e60">{{ when }}の資産（目安）</div>
+<div aria-live="polite" style="margin-top: 4px; font-size: 38px; line-height: 1.2; font-weight: 600; letter-spacing: -1px">約{{ total }}<span style="margin-left: 2px; font-size: 22px; letter-spacing: 0">万円</span></div>
+<div style="color: #5e5e60">今は{{ now }}万円</div>
+<div style="position: relative; margin-top: 22px; height: 176px"><div aria-hidden="true" style="position: absolute; inset: 0 0 26px 0"><sc-for list="{{ grid }}" as="g" hint-placeholder-count="3"><div style="position: absolute; left: 0; right: 0; bottom: {{ g.y }}; border-top: 1px solid {{ g.c }}"><span style="position: absolute; left: 0; top: -9px; padding-right: 6px; font-size: 12px; line-height: 18px; background: #ffffff; color: #6b7280">{{ g.l }}</span></div></sc-for></div>
+<div style="position: absolute; inset: 0 0 0 50px; display: flex"><sc-for list="{{ bars }}" as="b" hint-placeholder-count="10"><button onClick="{{ b.pick }}" aria-pressed="{{ b.on }}" aria-label="{{ b.aria }}" style="flex: 1; min-width: 0; height: 176px; border: 0; padding: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: flex-end"><span style="opacity: {{ b.op }}; width: {{ b.w }}; display: flex; flex-direction: column; gap: 1px"><span style="height: {{ b.p }}; border-radius: 3px 3px 0 0; background: #c2410c"></span><span style="height: {{ b.i }}; background: #d99a00"></span><span style="height: {{ b.c }}; background: #15803d"></span></span><span style="height: 26px; font-size: 12px; line-height: 26px; white-space: nowrap; font-weight: {{ b.weight }}; color: {{ b.color }}">{{ b.l }}</span></button></sc-for></div></div>
+<div style="margin-top: 10px; display: flex; flex-direction: column; gap: 6px"><div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 10px; height: 10px; flex: none; border-radius: 3px; background: #c2410c"></span><span style="flex: 1; color: #5e5e60">見直しで増える分</span><span style="font-weight: 500">{{ vPlus }}</span></div><div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 10px; height: 10px; flex: none; border-radius: 3px; background: #d99a00"></span><span style="flex: 1; color: #5e5e60">投資（元本と増えた分）</span><span style="font-weight: 500">{{ vInv }}</span></div><div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 10px; height: 10px; flex: none; border-radius: 3px; background: #15803d"></span><span style="flex: 1; color: #5e5e60">預金と現金</span><span style="font-weight: 500">{{ vCash }}</span></div></div>
+</section>
+<section style="background: #f9f9fb; border-radius: 16px; padding: 16px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 500">毎月の支出を減らしたら</h2>
+<div style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{ cats }}" as="c" hint-placeholder-count="5"><button onClick="{{ c.pick }}" aria-pressed="{{ c.on }}" style="height: 44px; padding: 0 13px; border: 1px solid; border-color: {{ c.line }}; border-radius: 8px; font-weight: 500; background: {{ c.bg }}; color: {{ c.fg }}">{{ c.name }}</button></sc-for></div>
+<div style="margin-top: 14px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px"><label for="cut" style="font-weight: 500">減らす額（月）</label><span style="font-size: 20px; font-weight: 600">¥{{ cut }}</span></div>
+<input id="cut" type="range" min="0" max="{{ max }}" step="{{ step }}" value="{{ cutN }}" onChange="{{ setCut }}" style="width: 100%; height: 44px; margin: 0; accent-color: #111111">
+<div style="display: flex; justify-content: space-between; font-size: 12px; color: #5e5e60"><span>¥0</span><span>{{ cat }}の月平均 ¥{{ avg }}</span></div>
+<div style="margin-top: 14px; font-weight: 500">減らした分の行き先</div>
+<div style="margin-top: 6px; padding: 4px; border: 1px solid #e5e7eb; border-radius: 10px; background: #ffffff; display: flex; gap: 4px"><button onClick="{{ toSave.pick }}" aria-pressed="{{ toSave.on }}" style="flex: 1; height: 44px; border: 0; border-radius: 7px; font-weight: 500; background: {{ toSave.bg }}">貯金する</button><button onClick="{{ toInv.pick }}" aria-pressed="{{ toInv.on }}" style="flex: 1; height: 44px; border: 0; border-radius: 7px; font-weight: 500; background: {{ toInv.bg }}">積み立てる</button></div>
+<p aria-live="polite" style="margin: 14px 0 0; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 15px">{{ when }}には <strong style="font-size: 20px; font-weight: 600">約{{ plus }}万円</strong> 多くなります。<span style="display: block; font-size: 13px; color: #5e5e60">{{ plusNote }}</span></p>
+</section>
+<section style="border: 1px solid #e5e7eb; border-radius: 16px; background: #ffffff; box-sizing: border-box; padding: 14px 16px 6px">
+<h2 style="margin: 0 0 8px; font-size: 17px; font-weight: 500">試算の条件</h2>
+<label style="display: flex; align-items: center; gap: 12px; min-height: 60px; border-top: 1px solid #e5e7eb"><span style="flex: 1; min-width: 0; font-size: 15px">今の預金<span style="display: block; font-size: 12px; color: #5e5e60">銀行の口座</span></span><span style="width: 138px; flex: none; display: flex; align-items: center; border: 1px solid #8a8f99; border-radius: 8px; padding: 0 10px; font-size: 16px; font-weight: 500">¥<input inputmode="numeric" value="{{ bank }}" onChange="{{ set_bank }}" style="flex: 1; min-width: 0; height: 42px; border: 0; padding: 0; background: transparent; text-align: right"></span></label><label style="display: flex; align-items: center; gap: 12px; min-height: 60px; border-top: 1px solid #e5e7eb"><span style="flex: 1; min-width: 0; font-size: 15px">今の現金<span style="display: block; font-size: 12px; color: #5e5e60">手元のお金</span></span><span style="width: 138px; flex: none; display: flex; align-items: center; border: 1px solid #8a8f99; border-radius: 8px; padding: 0 10px; font-size: 16px; font-weight: 500">¥<input inputmode="numeric" value="{{ hand }}" onChange="{{ set_hand }}" style="flex: 1; min-width: 0; height: 42px; border: 0; padding: 0; background: transparent; text-align: right"></span></label>
+<label style="display: flex; align-items: center; gap: 12px; min-height: 60px; border-top: 1px solid #e5e7eb"><span style="flex: 1; min-width: 0; font-size: 15px">今の投資額<span style="display: block; font-size: 12px; color: #5e5e60">自分で入力</span></span><span style="width: 138px; flex: none; display: flex; align-items: center; border: 1px solid #8a8f99; border-radius: 8px; padding: 0 10px; font-size: 16px; font-weight: 500">¥<input inputmode="numeric" value="{{ inv }}" onChange="{{ set_inv }}" style="flex: 1; min-width: 0; height: 42px; border: 0; padding: 0; background: transparent; text-align: right"></span></label>
+<label style="display: flex; align-items: center; gap: 12px; min-height: 60px; border-top: 1px solid #e5e7eb"><span style="flex: 1; min-width: 0; font-size: 15px">毎月の貯金<span style="display: block; font-size: 12px; color: #5e5e60">12か月の平均（投資を除く）</span></span><span style="width: 138px; flex: none; display: flex; align-items: center; border: 1px solid #8a8f99; border-radius: 8px; padding: 0 10px; font-size: 16px; font-weight: 500">¥<input inputmode="numeric" value="{{ save }}" onChange="{{ set_save }}" style="flex: 1; min-width: 0; height: 42px; border: 0; padding: 0; background: transparent; text-align: right"></span></label>
+<label style="display: flex; align-items: center; gap: 12px; min-height: 60px; border-top: 1px solid #e5e7eb"><span style="flex: 1; min-width: 0; font-size: 15px">毎月の積み立て<span style="display: block; font-size: 12px; color: #5e5e60">「投資」の記録から</span></span><span style="width: 138px; flex: none; display: flex; align-items: center; border: 1px solid #8a8f99; border-radius: 8px; padding: 0 10px; font-size: 16px; font-weight: 500">¥<input inputmode="numeric" value="{{ tsumi }}" onChange="{{ set_tsumi }}" style="flex: 1; min-width: 0; height: 42px; border: 0; padding: 0; background: transparent; text-align: right"></span></label>
+<div style="min-height: 60px; border-top: 1px solid #e5e7eb; display: flex; align-items: center; gap: 12px"><span style="flex: 1; font-size: 15px">投資の利回り<span style="display: block; font-size: 12px; color: #5e5e60">年率。仮の数字</span></span><button onClick="{{ rDown }}" aria-label="利回りを下げる" style="width: 44px; height: 44px; border: 1px solid #e5e7eb; border-radius: 8px; background: #ffffff; font-weight: 500; font-size: 20px">−</button><span aria-live="polite" style="width: 44px; text-align: center; font-size: 16px; font-weight: 600">{{ rate }}%</span><button onClick="{{ rUp }}" aria-label="利回りを上げる" style="width: 44px; height: 44px; border: 1px solid #e5e7eb; border-radius: 8px; background: #ffffff; font-weight: 500; font-size: 20px">＋</button></div>
+</section>
+<section style="border: 1px solid #e5e7eb; border-radius: 16px; background: #ffffff; box-sizing: border-box; padding: 14px 16px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 500">利回りが変わると</h2>
+<div style="margin-top: 8px; display: flex; flex-direction: column"><sc-for list="{{ cases }}" as="k" hint-placeholder-count="3"><div style="min-height: 40px; border-top: 1px solid #e5e7eb; display: flex; align-items: center; justify-content: space-between"><span style="color: #5e5e60">{{ k.l }}</span><span style="font-size: 15px; font-weight: 600">約{{ k.v }}万円</span></div></sc-for></div>
+</section>
+<p style="margin: 0; font-size: 13px; color: #5e5e60">毎月同じ額が続くとして計算した目安です。投資は元本を下回ることがあり、税金、手数料、物価の変化は入れていません。</p>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1830}}'>
+const CATS = [['外食', 19700], ['食費', 41277], ['日用品', 8225], ['カフェ', 2600], ['サブスク', 1980]];
+const fmt = (n) => Math.round(n).toLocaleString('ja-JP');
+const man = (n) => Math.round(n / 10000).toLocaleString('ja-JP');
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { years: 10, sel: 120, cat: 0, cut: 5000, dest: 'inv', bank: 1700000, hand: 100000, inv: 1200000, save: 62000, tsumi: 30000, r: 3 };
+}
+renderVals() {
+const s = { ...this.state, cash: this.state.bank + this.state.hand };
+const at = (m, r) => {
+const i = Math.pow(1 + r / 100, 1 / 12) - 1, g = Math.pow(1 + i, m), k = i ? (g - 1) / i : m;
+const plus = s.cut * (s.dest === 'inv' ? k : m);
+const cash = s.cash + s.save * m, inv = s.inv * g + s.tsumi * k;
+return { cash, inv, plus, total: cash + inv + plus };
+};
+const label = (m) => (m % 12 ? m + 'か月後' : m / 12 + '年後');
+const months = s.years === 1 ? Array.from({ length: 12 }, (_, i) => i + 1) : Array.from({ length: s.years }, (_, i) => (i + 1) * 12);
+const top = at(months[months.length - 1], s.r).total || 1;
+const mag = Math.pow(10, Math.floor(Math.log10(top / 2))), tick = [1, 2, 2.5, 5, 10].map((x) => x * mag).find((x) => x * 4 >= top) || 10 * mag;
+const peak = Math.max(top, tick), H = 142 / peak, cur = at(s.sel, s.r);
+const bars = months.map((m, i) => { const v = at(m, s.r), on = m === s.sel, n = s.years === 1 ? m : m / 12; const show = s.years !== 20 || n % 5 === 0 || n === 1; return { on, op: on ? 1 : 0.5, w: s.years === 5 ? '28px' : s.years === 20 ? '9px' : '16px', p: Math.round(v.plus * H) + 'px', i: Math.round(v.inv * H) + 'px', c: Math.max(0, Math.round(v.cash * H)) + 'px', l: show ? n : '', weight: on ? 600 : 400, color: on ? '#111111' : '#6b7280', aria: label(m) + ' 約' + man(v.total) + '万円', pick: () => this.setState({ sel: m }) }; });
+const grid = [0, 1, 2, 3, 4].filter((n) => !n || top >= 40000 && n * tick <= peak * 1.001).map((n) => ({ y: Math.round(n * tick * H) + 'px', c: n ? '#e5e7eb' : '#8a8f99', l: n ? man(n * tick) + '万' : '0' }));
+const yr = (n) => ({ on: s.years === n, bg: s.years === n ? '#f1f3f7' : '#ffffff', pick: () => this.setState({ years: n, sel: n * 12 }) });
+const dest = (d) => ({ on: s.dest === d, bg: s.dest === d ? '#f1f3f7' : '#ffffff', pick: () => this.setState({ dest: d }) });
+const num = (k) => (e) => this.setState({ [k]: Number(e.target.value.replace(/[^0-9]/g, '').slice(0, 10)) || 0 });
+const [name, avg] = CATS[s.cat], step = avg < 5000 ? 100 : 1000;
+const rates = [...new Set([0, s.r, 5])].sort((a, b) => a - b);
+return { y1: yr(1), y5: yr(5), y10: yr(10), y20: yr(20), when: label(s.sel), total: man(cur.total), now: man(s.cash + s.inv), bars, grid,
+vPlus: man(cur.plus) + '万円', vInv: (Math.round(cur.total / 10000) - Math.round(cur.plus / 10000) - Math.round(cur.cash / 10000)).toLocaleString('ja-JP') + '万円', vCash: man(cur.cash) + '万円',
+cats: CATS.map(([n, a], i) => { const on = i === s.cat; return { name: n, on, bg: on ? '#111111' : '#ffffff', fg: on ? '#ffffff' : '#111111', line: on ? '#111111' : '#d2d5da', pick: () => this.setState({ cat: i, cut: a < 5000 ? 1000 : Math.min(5000, Math.floor(a / 1000) * 1000) }) }; }),
+cat: name, avg: fmt(avg), max: Math.floor(avg / step) * step, step, cutN: s.cut, cut: fmt(s.cut), setCut: (e) => this.setState({ cut: Number(e.target.value) }),
+toSave: dest('save'), toInv: dest('inv'), plus: man(cur.plus), plusNote: '減らした合計は' + man(s.cut * s.sel) + '万円' + (s.dest === 'inv' ? '。残りは年' + s.r + '%で増えたと仮定した分です。' : '。利息は入れていません。'),
+bank: fmt(s.bank), hand: fmt(s.hand), inv: fmt(s.inv), save: fmt(s.save), tsumi: fmt(s.tsumi), set_bank: num('bank'), set_hand: num('hand'), set_inv: num('inv'), set_save: num('save'), set_tsumi: num('tsumi'),
+rate: s.r, rDown: () => this.setState({ r: Math.max(0, s.r - 0.5) }), rUp: () => this.setState({ r: Math.min(10, s.r + 0.5) }),
+cases: rates.map((r) => ({ l: '年' + r + '%' + (r === s.r ? '（今の条件）' : ''), v: man(at(s.sel, r).total) })) };
+}
+}
+</script>
+</body>
+</html>
