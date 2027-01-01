@@ -183,18 +183,21 @@ const FUNCTION_NOT_FOUND = 'PGRST202';
 /**
  * 「毎月くり返す」の記録を、全部の月まとめて登録する。全件が成功するか、1件も残らないかのどちらか
  * @param params.repeatId 保存をやり直すときは同じidを渡す。前の保存が届いていれば、二重に登録しない
+ * @param params.after 登録済みのくり返しに続きを足すときの、今の最後の日付
  * @returns 登録した件数
  */
 export async function createFixedExpenseEntries(params: {
   userId: string;
   type: EntryType;
   amount: number;
-  categoryId: string;
+  categoryId: string | null;
   note: string;
   dates: string[];
   repeatId: string;
+  after?: string;
 }): Promise<number> {
-  const registered = await fetchRepeatEntries(params.userId, params.repeatId);
+  const { after } = params;
+  const registered = (await fetchRepeatEntries(params.userId, params.repeatId)).filter((r) => !after || r.happened_on > after);
   if (registered.length > 0) return registered.length;
 
   const { data, error } = await supabase.rpc('create_fixed_expense_entries', {

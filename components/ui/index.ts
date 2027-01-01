@@ -2,7 +2,7 @@ export { AppText } from './AppText';
 export { BackButton } from './BackButton';
 export { Button } from './Button';
 export { CategoryDot, CategoryTile, categoryLook } from './CategoryMark';
-export { Chip, TypeToggle } from './Chip';
+export { Chip, OptionChip, TypeToggle } from './Chip';
 export { ConfirmDialog, DiscardDialog } from './ConfirmDialog';
 export { DateField } from './DateField';
 export { EmptyState, ErrorState, LoadingState } from './EmptyState';

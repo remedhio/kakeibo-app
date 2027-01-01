@@ -25,6 +25,21 @@ export function Chip({ label, selected, onPress, fill }: ChipProps) {
   );
 }
 
+/** 絞り込みや期間など、条件を選ぶボタン */
+export function OptionChip({ label, selected, onPress, fill }: ChipProps) {
+  return (
+    <Tap
+      onPress={onPress}
+      selected={selected}
+      label={label}
+      style={[styles.chip, fill && { flex: 1 }, selected && styles.optionSelected]}>
+      <AppText variant="label" style={{ fontSize: 13 }}>
+        {label}
+      </AppText>
+    </Tap>
+  );
+}
+
 type TypeToggleProps = {
   value: 'income' | 'expense';
   onChange: (value: 'income' | 'expense') => void;
@@ -73,6 +88,7 @@ const styles = StyleSheet.create({
   chipText: { textAlign: 'center', lineHeight: 18 },
   chipFill: { width: '100%', paddingHorizontal: 4 },
   chipSelected: { backgroundColor: colors.ink, borderColor: colors.ink },
+  optionSelected: { backgroundColor: colors.selected, borderColor: colors.ink },
   toggleRow: { flexDirection: 'row', gap: spacing.xxs },
   toggle: {
     minHeight: layout.touchTarget,

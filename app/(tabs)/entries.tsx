@@ -10,6 +10,7 @@ import {
   DiscardDialog,
   EmptyState,
   ErrorState,
+  Icon,
   LoadingState,
   MonthStepper,
   Notice,
@@ -106,6 +107,7 @@ export default function EntriesScreen() {
   ];
 
   const stepper = <MonthStepper value={month} onChange={changeMonth} />;
+  const openSearch = () => panel.leave(() => router.navigate('/(tabs)/search'));
   const filters = (
     <>
       <Notice tone="success" message={flash} />
@@ -171,7 +173,14 @@ export default function EntriesScreen() {
 
   if (!wide) {
     return (
-      <Screen title={TITLE} right={stepper}>
+      <Screen title={TITLE} right={
+        <>
+          <Tap label="記録を探す" onPress={openSearch} style={styles.search}>
+            <Icon name="search" size={19} />
+          </Tap>
+          {stepper}
+        </>
+      }>
         {filters}
         {ready ? (
           <View style={styles.views}>
@@ -214,6 +223,12 @@ export default function EntriesScreen() {
           {stepper}
         </>
       }
+      right={
+        <Tap label="記録を探す" onPress={openSearch} style={styles.searchWide}>
+          <Icon name="search" size={16} />
+          <AppText variant="label">探す</AppText>
+        </Tap>
+      }
       fluid>
       <View style={styles.columns}>
         <View style={styles.main}>
@@ -249,6 +264,17 @@ export default function EntriesScreen() {
 const STICKY = Platform.select<object>({ web: { position: 'sticky' }, default: {} }) as ViewStyle;
 
 const styles = StyleSheet.create({
+  search: { width: layout.touchTarget, height: layout.touchTarget, alignItems: 'center', justifyContent: 'center' },
+  searchWide: {
+    height: layout.smallControl,
+    paddingHorizontal: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.control,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   segments: {
     flexDirection: 'row',
     gap: 4,

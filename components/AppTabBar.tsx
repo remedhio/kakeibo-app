@@ -23,7 +23,9 @@ const HELP: Item = { route: 'help', label: '使い方', icon: 'help' };
 const OWNER: Record<string, string> = {
   trend: 'entries',
   edit: 'entries',
+  search: 'entries',
   budget: 'index',
+  extend: 'index',
   future: 'index',
   invest: 'index',
   life: 'index',
