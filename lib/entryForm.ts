@@ -1,4 +1,5 @@
 import type { EntryRow, EntryType } from '@/lib/api/types';
+import { createUuid } from '@/lib/uuid';
 
 export type EntryFormError = {
   field: 'amount' | 'category' | 'period';
@@ -102,4 +103,19 @@ export function changedFields(before: EntryDraft, after: EntryDraft): Partial<En
 /** 日付のほかに、くり返しの記録にまとめて反映できる変更があるか */
 export function canApplyToRepeat(changes: Partial<EntryFields>): boolean {
   return Object.keys(changes).some((key) => key !== 'happened_on');
+}
+
+/** 保存の1回分。id は、作る記録のid、またはくり返しの印になる */
+export type SaveAttempt = { id: string; key: string };
+
+/**
+ * 失敗した保存と同じ内容なら、同じidを使い続ける。
+ * 登録できていて返事だけ届かなかったときに、押し直しで二重に登録しないため。
+ * 内容を変えたら別の記録とみなす
+ * @param failed 直前に失敗した保存。なければ null
+ * @param content 登録する内容
+ */
+export function toSaveAttempt(failed: SaveAttempt | null, content: unknown): SaveAttempt {
+  const key = JSON.stringify(content);
+  return failed?.key === key ? failed : { id: createUuid(), key };
 }

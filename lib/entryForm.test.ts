@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { canApplyToRepeat, changedFields, isDraftChanged, parseAmountInput, toEntryDraft, toEntryFields, validateEntryForm } from './entryForm';
+import { canApplyToRepeat, changedFields, isDraftChanged, parseAmountInput, toEntryDraft, toEntryFields, toSaveAttempt, validateEntryForm } from './entryForm';
 
 const valid = {
   amount: '1200',
@@ -77,5 +77,20 @@ describe('entry drafts', () => {
       note: 'メモ',
     });
     assert.equal(toEntryFields(draft).note, null);
+  });
+});
+
+describe('toSaveAttempt', () => {
+  const content = { amount: 1200, dates: ['2026-12-01'] };
+
+  it('keeps the id when the same content is saved again after a failure', () => {
+    const failed = toSaveAttempt(null, content);
+    assert.equal(toSaveAttempt(failed, { ...content, dates: [...content.dates] }).id, failed.id);
+  });
+
+  it('uses a new id when the content changed or nothing failed', () => {
+    const failed = toSaveAttempt(null, content);
+    assert.notEqual(toSaveAttempt(failed, { ...content, amount: 1300 }).id, failed.id);
+    assert.notEqual(toSaveAttempt(null, content).id, failed.id);
   });
 });

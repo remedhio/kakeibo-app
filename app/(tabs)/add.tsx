@@ -6,9 +6,9 @@ import { ErrorState, LoadingState, Notice, Screen } from '@/components/ui';
 import { useCategories } from '@/hooks/useCategories';
 import { createFixedExpenseEntries, deleteEntry, deleteRepeatEntries, insertEntry } from '@/lib/api/entries';
 import { invalidateEntryData } from '@/lib/api/keys';
+import { toSaveAttempt, type SaveAttempt } from '@/lib/entryForm';
 import { failureMessage } from '@/lib/errors';
 import { formatCurrency, formatMonthDay, generateMonthlyDates, toISODate } from '@/lib/format';
-import { createUuid } from '@/lib/uuid';
 import { useAuth } from '@/providers/AuthProvider';
 
 const TITLE = '記録を追加';
@@ -29,6 +29,8 @@ export default function AddEntryScreen() {
   // ボタンが無効になる前の素早い2回押しで、二重に登録・取り消しをしないため
   const busyRef = useRef(false);
   const valuesRef = useRef<EntryFormValues>(null);
+  // まだ成功していない保存
+  const attemptRef = useRef<SaveAttempt>(null);
   const [notice, setNotice] = useState<SavedNotice | null>(null);
   const [series, setSeries] = useState(NEW_SERIES);
   const [formKey, setFormKey] = useState(0);
@@ -54,48 +56,49 @@ export default function AddEntryScreen() {
       const amount = Number(values.amount);
       const name = categories.find((c) => c.id === values.categoryId)?.name ?? '';
       const what = `${name} ${formatCurrency(amount)} を`;
-      if (values.isFixedExpense) {
-        const note =
-          values.note.trim() ||
-          `${toISODate(values.startDate)}〜${toISODate(values.endDate)}の固定費`;
-        const dates = generateMonthlyDates(values.startDate, values.endDate);
-        // 1か月だけなら、くり返しではなく1件の記録にする
-        if (dates.length === 1) {
-          const id = await insertEntry({
-            type: values.type,
-            amount,
-            happened_on: dates[0],
-            category_id: values.categoryId,
-            note,
-            user_id: userId!,
-          });
-          return { message: `${what}1件保存しました`, saved: { id } };
-        }
-        const repeatId = createUuid();
+      const dates = values.isFixedExpense
+        ? generateMonthlyDates(values.startDate, values.endDate)
+        : [toISODate(values.selectedDate)];
+      const note =
+        values.note.trim() ||
+        (values.isFixedExpense ? `${toISODate(values.startDate)}〜${toISODate(values.endDate)}の固定費` : null);
+      const { type, categoryId } = values;
+      const { id } = (attemptRef.current = toSaveAttempt(attemptRef.current, {
+        userId,
+        type,
+        amount,
+        categoryId,
+        note,
+        dates,
+      }));
+      if (dates.length > 1) {
         const count = await createFixedExpenseEntries({
           userId: userId!,
-          type: values.type,
+          type,
           amount,
-          categoryId: values.categoryId!,
-          note,
+          categoryId: categoryId!,
+          note: note!,
           dates,
-          repeatId,
+          repeatId: id,
         });
-        return { message: `${what}${count}件保存しました`, saved: { repeatId, count } };
+        return { message: `${what}${count}件保存しました`, saved: { repeatId: id, count } };
       }
-      const happenedOn = toISODate(values.selectedDate);
-      const id = await insertEntry({
-        type: values.type,
+      // 1か月だけのくり返しも、くり返しではなく1件の記録にする
+      await insertEntry({
+        id,
+        type,
         amount,
-        happened_on: happenedOn,
-        category_id: values.categoryId,
-        note: values.note.trim() || null,
+        happened_on: dates[0],
+        category_id: categoryId,
+        note,
         user_id: userId!,
       });
-      return { message: `${what}${formatMonthDay(happenedOn)}に保存しました`, saved: { id } };
+      const when = values.isFixedExpense ? '1件' : `${formatMonthDay(dates[0])}に`;
+      return { message: `${what}${when}保存しました`, saved: { id } };
     },
     onSuccess: ({ message, saved }, values) => {
       const { type, selectedParentId, selectedDate, amount, isFixedExpense } = values;
+      attemptRef.current = null;
       dismissPasswordUpdated();
       // 保存中に画面を離れていたら、離れたときと同じく出さない
       if (focused) setNotice({ message, undo: { saved, values, seriesKey: series.key } });
