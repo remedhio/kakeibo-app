@@ -14,6 +14,14 @@ describe('parseNumberInput', () => {
     assert.equal(parse('123456789012'), '1234567890');
   });
 
+  it('keeps decimals only when asked', () => {
+    const parse = (text: string) => parseNumberInput(text, { digits: 5, decimals: 2 });
+    assert.equal(parse('12.345'), '12.34');
+    assert.equal(parse('12.'), '12');
+    assert.equal(parse('．５'), '0.5');
+    assert.equal(parse('1234567.8'), '12345.8');
+  });
+
   it('keeps a leading minus only when asked', () => {
     const parse = (text: string) => parseNumberInput(text, { digits: 10, signed: true });
     assert.equal(parse('-12,000'), '-12000');
@@ -29,6 +37,11 @@ describe('chartTicks', () => {
   it('uses round steps, at most four', () => {
     assert.deepEqual(labels(15_730_000), ['0', '500万', '1,000万', '1,500万']);
     assert.deepEqual(labels(1_000_000_000), ['0', '2.5億', '5億', '7.5億', '10億']);
+  });
+
+  it('puts negative steps below zero', () => {
+    const ticks = chartTicks(10_000_000, -12_000_000).map((t) => t.label);
+    assert.deepEqual(ticks, ['−1,000万', '−500万', '0', '500万', '1,000万']);
   });
 
   it('shows only zero for tiny, zero and broken values', () => {

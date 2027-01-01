@@ -14,6 +14,8 @@ export type RecordAverages = {
   saving: number;
   /** 親カテゴリ「投資」の支出 */
   investment: number;
+  /** 投資を除く支出 */
+  spending: number;
   /** 見直す候補になる支出。投資と未分類は除く */
   categories: { id: string; name: string; average: number }[];
 };
@@ -51,6 +53,7 @@ export function averageRecords(
     months,
     saving: average(sum(incomes) - sum(expenses)),
     investment: average(sum(expenses.filter((g) => g.name === '投資'))),
+    spending: average(sum(expenses.filter((g) => g.name !== '投資'))),
     categories: candidates.slice(0, MAX_CATEGORIES).map(({ variable: _variable, ...c }) => c),
   };
 }

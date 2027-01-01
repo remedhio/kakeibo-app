@@ -70,6 +70,14 @@ export const colors = {
   futureRange: '#f3dfac',
   futureMiddle: '#9a6b00',
   futurePaidIn: '#6b7280',
+  futureHand: '#2563eb',
+  futureShortage: '#c4262e',
+  futureEvent: '#9aa0aa',
+  // 手取りの内訳
+  taxNet: '#15803d',
+  taxSocial: '#2563eb',
+  taxIncome: '#d99a00',
+  taxResident: '#c2410c',
 };
 
 /** 親カテゴリの色。隣り合っても見分けられることを確認済みなので、変えるときは再確認する */

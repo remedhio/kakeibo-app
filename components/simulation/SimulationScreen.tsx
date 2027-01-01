@@ -16,15 +16,16 @@ import { cardStyle } from './parts';
 const PAGES = [
   { route: 'future', label: '家計全体' },
   { route: 'invest', label: '資産運用' },
+  { route: 'life', label: 'ライフプラン' },
 ] as const;
 
 export type SimulationProps = {
   plan: PlanData;
   /** 条件の1つの画面分を、一部だけ変える */
-  edit: <K extends 'shared' | 'household' | 'investing'>(section: K, patch: Partial<PlanData[K]>) => void;
+  edit: <K extends 'shared' | 'household' | 'investing' | 'life'>(section: K, patch: Partial<PlanData[K]>) => void;
   averages: RecordAverages;
   /** 条件の入力欄を入れる枠。保存の状態と「すべて消す」が付く */
-  conditions: (title: string, rows: ReactNode) => ReactNode;
+  conditions: (title: string, rows: ReactNode, note?: string) => ReactNode;
 };
 
 type Props = {
@@ -57,12 +58,17 @@ export function SimulationScreen({ current, children }: Props) {
   } else if (load.kind === 'loading' || !averages.data) {
     content = <LoadingState />;
   } else {
-    const conditions: SimulationProps['conditions'] = (title, rows) => (
+    const conditions: SimulationProps['conditions'] = (title, rows, note) => (
       <View style={[cardStyle, styles.conditions]}>
         <View style={{ marginBottom: 10 }}>
           <AppText variant="section" heading={2}>
             {title}
           </AppText>
+          {note ? (
+            <AppText color="body" style={styles.small}>
+              {note}
+            </AppText>
+          ) : null}
           <SaveNote save={save} onRetry={() => sync?.flush()} />
         </View>
         {rows}

@@ -28,37 +28,78 @@ type NumberRowProps = {
   value: number | null;
   /** 空にしたときは null */
   onChange: (value: number | null) => void;
+  /** 数字の前に付ける記号 */
+  prefix?: string;
+  /** 数字の後に付ける単位 */
+  unit?: string;
+  /** 整数部分と、小数点から後ろの桁数 */
+  digits: number;
+  decimals?: number;
   /** マイナスも受け付ける */
   signed?: boolean;
+  /** 範囲の外の数字は、赤い枠で知らせて使わない */
+  range?: { min: number; max: number };
 };
 
-const MAX_YEN_DIGITS = 10;
-
-export function YenRow({ label, note, value, onChange, signed }: NumberRowProps) {
+export function NumberRow({
+  label,
+  note,
+  value,
+  onChange,
+  prefix,
+  unit,
+  digits,
+  decimals = 0,
+  signed,
+  range,
+}: NumberRowProps) {
   // 入力中は打ったままの文字を出す。途中で桁区切りを付け直すと、カーソルがずれ、日本語入力も途切れる
   const [draft, setDraft] = useState<string | null>(null);
+  const [invalid, setInvalid] = useState(false);
+
+  const change = (text: string) => {
+    const next = parseNumberInput(text, { digits, decimals, signed });
+    const tooLong = text.normalize('NFKC').split('.')[0].replace(/[^0-9]/g, '').length > digits;
+    setDraft(tooLong ? next : text);
+    const number = next === '' || next === '-' ? null : Number(next);
+    const outside = number !== null && !!range && (number < range.min || number > range.max);
+    setInvalid(outside);
+    if (!outside) onChange(number);
+  };
+
   return (
-    <ConditionRow label={label} note={note}>
-      <View style={styles.field}>
-        <AppText style={styles.fieldText}>¥</AppText>
+    <ConditionRow label={label} note={range ? `${range.min}〜${range.max}${unit}` : note}>
+      <View style={[styles.field, invalid && { borderColor: colors.danger }]}>
+        {prefix ? <AppText style={styles.fieldText}>{prefix}</AppText> : null}
         <TextInput
-          aria-label={label}
-          inputMode="numeric"
+          aria-label={unit ? `${label}（${unit}）` : label}
+          aria-invalid={invalid}
+          inputMode={decimals ? 'decimal' : 'numeric'}
           placeholder="未入力"
           placeholderTextColor={colors.muted}
-          value={draft ?? (value === null ? '' : formatCount(value))}
-          onBlur={() => setDraft(null)}
-          onChangeText={(text) => {
-            const next = parseNumberInput(text, { digits: MAX_YEN_DIGITS, signed });
-            setDraft(text.replace(/[^0-9０-９]/g, '').length > MAX_YEN_DIGITS ? next : text);
-            onChange(next === '' || next === '-' ? null : Number(next));
+          value={draft ?? value?.toLocaleString('ja-JP', { maximumFractionDigits: decimals }) ?? ''}
+          onBlur={() => {
+            setDraft(null);
+            setInvalid(false);
           }}
+          onChangeText={change}
           style={[styles.fieldText, styles.input]}
         />
+        {unit ? (
+          <AppText variant="caption" color="body">
+            {unit}
+          </AppText>
+        ) : null}
       </View>
     </ConditionRow>
   );
 }
+
+const MAX_YEN_DIGITS = 10;
+
+export const YenRow = (props: Pick<NumberRowProps, 'label' | 'note' | 'value' | 'onChange' | 'signed'>) => (
+  <NumberRow {...props} prefix="¥" digits={MAX_YEN_DIGITS} />
+);
 
 type StepperRowProps = {
   label: string;
@@ -68,17 +109,30 @@ type StepperRowProps = {
   min: number;
   max: number;
   unit: string;
+  /** ボタンの読み上げ方 */
+  verbs?: [down: string, up: string];
   onChange: (value: number) => void;
 };
 
-export function StepperRow({ label, note, value, step, min, max, unit, onChange }: StepperRowProps) {
+export function StepperRow({
+  label,
+  note,
+  value,
+  step,
+  min,
+  max,
+  unit,
+  verbs = ['下げる', '上げる'],
+  onChange,
+}: StepperRowProps) {
   const button = (sign: 1 | -1) => {
     const disabled = sign < 0 ? value <= min : value >= max;
     return (
       <Tap
-        label={`${label}を${sign < 0 ? '下げる' : '上げる'}`}
+        label={`${label}を${sign < 0 ? verbs[0] : verbs[1]}`}
         disabled={disabled}
-        onPress={() => onChange(Math.min(max, Math.max(min, value + sign * step)))}
+        // 0.1 ずつ足すと誤差がたまるので、丸める
+        onPress={() => onChange(Math.min(max, Math.max(min, Math.round((value + sign * step) * 10) / 10)))}
         style={[styles.stepButton, disabled && { opacity: 0.4 }]}>
         <AppText style={styles.stepSign}>{sign < 0 ? '−' : '＋'}</AppText>
       </Tap>
@@ -128,6 +182,23 @@ export function Segments<T extends string | number>({ label, options, value, onC
   );
 }
 
+/** 条件の中で、横に並べて選ぶ行 */
+export function PickRow<T extends string | number>({ note, ...props }: SegmentsProps<T> & { note?: string }) {
+  return (
+    <View style={styles.pick}>
+      <AppText variant="body" style={{ marginBottom: 6 }}>
+        {props.label}
+      </AppText>
+      <Segments {...props} framed />
+      {note ? (
+        <AppText variant="caption" color="body" style={{ marginTop: 4 }}>
+          {note}
+        </AppText>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   row: {
     minHeight: 60,
@@ -138,12 +209,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
+  pick: { paddingVertical: spacing.sm, borderTopWidth: 1, borderTopColor: colors.line },
   rowText: { flex: 1, minWidth: 0 },
   field: {
     width: 146,
     flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 4,
     borderWidth: 1,
     borderColor: colors.inputLine,
     borderRadius: radius.control,
@@ -161,7 +234,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
     color: colors.ink,
   },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   stepButton: {
     width: layout.touchTarget,
     height: layout.touchTarget,
@@ -173,7 +246,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   stepSign: { fontSize: 20, lineHeight: 26, fontWeight: '500' },
-  stepValue: { minWidth: 44, textAlign: 'center', fontSize: 16 },
+  stepValue: { minWidth: 52, textAlign: 'center', fontSize: 16 },
   segments: { flexDirection: 'row', gap: spacing.xxs },
   segmentsFramed: {
     padding: 4,

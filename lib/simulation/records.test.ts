@@ -44,6 +44,7 @@ describe('averageRecords', () => {
     );
     assert.equal(averages.saving, 1200);
     assert.equal(averages.investment, 300);
+    assert.equal(averages.spending, 1500);
     assert.deepEqual(averages.categories, [
       { id: 'food', name: '食費', average: 500 },
       { id: 'rent', name: '家賃', average: 1000 },
@@ -65,7 +66,7 @@ describe('averageRecords', () => {
   });
 
   it('returns zeros without records', () => {
-    assert.deepEqual(averageRecords([], CATEGORIES), { months: 0, saving: 0, investment: 0, categories: [] });
+    assert.deepEqual(averageRecords([], CATEGORIES), { months: 0, saving: 0, investment: 0, spending: 0, categories: [] });
   });
 });
 

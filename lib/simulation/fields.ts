@@ -11,6 +11,18 @@ export function numberField<T extends number | null>(initial: T, min: number, ma
   };
 }
 
+/** 年齢や年数など、整数だけの数 */
+export function integerField<T extends number | null>(initial: T, min: number, max: number): Field<number | T> {
+  const { read } = numberField(initial, min, max);
+  return {
+    initial,
+    read: (value) => {
+      const number = read(value);
+      return number === null ? number : Math.round(number);
+    },
+  };
+}
+
 export function choiceField<const T extends string | number | boolean>(initial: T, options: readonly T[]): Field<T> {
   return { initial, read: (value) => options.find((option) => option === value) ?? initial };
 }
@@ -20,6 +32,17 @@ export function textField(maxLength: number): Field<string | null> {
   return {
     initial: null,
     read: (value) => (typeof value === 'string' && value ? value.slice(0, maxLength) : null),
+  };
+}
+
+/** 同じ形のものの並び。形の合わないものは除く。最初は空 */
+export function listField<T>(readItem: (value: unknown) => T | null, maxLength: number): Field<T[]> {
+  return {
+    initial: [],
+    read: (value) =>
+      Array.isArray(value)
+        ? value.flatMap((item) => readItem(item) ?? []).slice(0, maxLength)
+        : [],
   };
 }
 
