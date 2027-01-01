@@ -28,7 +28,7 @@ require "household_members table" 'create table if not exists public\.household_
 require "v_monthly_totals view" 'create or replace view public\.v_monthly_totals'
 
 # App-used columns (lib/categories.ts, app/(tabs)/*)
-for col in user_id household_id parent_id '"order"' happened_on category_id created_at; do
+for col in user_id household_id parent_id '"order"' happened_on category_id repeat_id created_at; do
   require "column $col" "$col"
 done
 
@@ -40,6 +40,8 @@ done
 require "anon revoke" 'revoke all on table public\.categories from anon'
 require "unique parent index" 'categories_unique_parent_personal'
 require "unique child index" 'categories_unique_child_personal'
-require "fixed expense rpc" 'create_fixed_expense_entries'
+require "fixed expense rpc" 'function public\.create_fixed_expense_entries'
+require "fixed expense repeat id" 'p_repeat_id uuid default null'
+require "repeat update rpc" 'function public\.update_repeat_entries'
 
 echo "Schema validation passed."

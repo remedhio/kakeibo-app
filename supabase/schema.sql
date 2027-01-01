@@ -49,6 +49,8 @@ create table if not exists public.entries (
   amount numeric(14, 2) not null check (amount > 0),
   happened_on date not null,
   note text,
+  -- 「毎月くり返す」でまとめて作った記録の印。1件だけの記録は null
+  repeat_id uuid,
   created_at timestamptz not null default now()
 );
 
@@ -91,6 +93,9 @@ create index if not exists entries_user_happened_on_idx
 create index if not exists entries_category_id_idx on public.entries (category_id);
 create index if not exists entries_user_household_happened_idx
   on public.entries (user_id, household_id, happened_on desc);
+create index if not exists entries_user_repeat_idx
+  on public.entries (user_id, repeat_id, happened_on)
+  where repeat_id is not null;
 
 create index if not exists household_members_user_id_idx
   on public.household_members (user_id);
@@ -241,7 +246,7 @@ create unique index if not exists categories_unique_child_personal
   where parent_id is not null and household_id is null;
 
 -- ---------------------------------------------------------------------------
--- RPC: atomic fixed-expense bulk insert (see migration 20260907140100_*)
+-- RPC: 「毎月くり返す」の登録と、まとめての変更（migration 20270101120000_* と同じ内容）
 -- ---------------------------------------------------------------------------
 
 create or replace function public.create_fixed_expense_entries(
@@ -249,7 +254,8 @@ create or replace function public.create_fixed_expense_entries(
   p_amount numeric,
   p_category_id uuid,
   p_note text,
-  p_happened_on_dates date[]
+  p_happened_on_dates date[],
+  p_repeat_id uuid default null
 )
 returns integer
 language plpgsql
@@ -257,6 +263,8 @@ security invoker
 set search_path = public
 as $$
 declare
+  -- p_repeat_id を渡さない古いアプリからの登録にも、印を付ける
+  v_repeat_id uuid := coalesce(p_repeat_id, gen_random_uuid());
   d date;
   inserted integer := 0;
 begin
@@ -284,7 +292,8 @@ begin
       category_id,
       note,
       user_id,
-      household_id
+      household_id,
+      repeat_id
     )
     values (
       p_type,
@@ -293,7 +302,8 @@ begin
       p_category_id,
       p_note,
       auth.uid(),
-      null
+      null,
+      v_repeat_id
     );
     inserted := inserted + 1;
   end loop;
@@ -302,5 +312,54 @@ begin
 end;
 $$;
 
-revoke all on function public.create_fixed_expense_entries(text, numeric, uuid, text, date[]) from public;
-grant execute on function public.create_fixed_expense_entries(text, numeric, uuid, text, date[]) to authenticated;
+revoke all on function public.create_fixed_expense_entries(text, numeric, uuid, text, date[], uuid) from public, anon;
+grant execute on function public.create_fixed_expense_entries(text, numeric, uuid, text, date[], uuid) to authenticated;
+
+-- p_changes には、変えた項目だけを入れる（type / amount / category_id / note / happened_on）。
+-- 対象は、開いている記録と同じくり返しで、その変更前の日付以降の記録。日付は、開いている1件だけを変える。
+create or replace function public.update_repeat_entries(p_entry_id uuid, p_changes jsonb)
+returns integer
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  v_repeat_id uuid;
+  v_from date;
+  updated integer;
+begin
+  if auth.uid() is null then
+    raise exception 'not authenticated';
+  end if;
+
+  select e.repeat_id, e.happened_on
+    into v_repeat_id, v_from
+    from public.entries e
+    where e.id = p_entry_id and e.user_id = auth.uid() and e.household_id is null;
+
+  if v_repeat_id is null then
+    raise exception 'repeat entry not found';
+  end if;
+
+  update public.entries e
+    set
+      type = case when p_changes ? 'type' then p_changes ->> 'type' else e.type end,
+      amount = case when p_changes ? 'amount' then (p_changes ->> 'amount')::numeric else e.amount end,
+      category_id = case when p_changes ? 'category_id' then (p_changes ->> 'category_id')::uuid else e.category_id end,
+      note = case when p_changes ? 'note' then p_changes ->> 'note' else e.note end,
+      happened_on = case
+        when e.id = p_entry_id and p_changes ? 'happened_on' then (p_changes ->> 'happened_on')::date
+        else e.happened_on
+      end
+    where e.repeat_id = v_repeat_id
+      and e.happened_on >= v_from
+      and e.user_id = auth.uid()
+      and e.household_id is null;
+
+  get diagnostics updated = row_count;
+  return updated;
+end;
+$$;
+
+revoke all on function public.update_repeat_entries(uuid, jsonb) from public, anon;
+grant execute on function public.update_repeat_entries(uuid, jsonb) to authenticated;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { isDraftChanged, parseAmountInput, toEntryDraft, toEntryFields, validateEntryForm } from './entryForm';
+import { canApplyToRepeat, changedFields, isDraftChanged, parseAmountInput, toEntryDraft, toEntryFields, validateEntryForm } from './entryForm';
 
 const valid = {
   amount: '1200',
@@ -57,6 +57,15 @@ describe('entry drafts', () => {
     assert.equal(isDraftChanged(draft, { ...draft, happenedOn: '2026-12-29' }), true);
     assert.equal(isDraftChanged(draft, { ...draft, categoryId: 'pay', type: 'income' }), true);
     assert.equal(isDraftChanged(draft, { ...draft, note: 'おせち' }), true);
+  });
+
+  it('picks only the changed fields', () => {
+    assert.deepEqual(changedFields(draft, { ...draft, note: ' ' }), {});
+    assert.deepEqual(changedFields(draft, { ...draft, amount: '1' }), { amount: 1 });
+    assert.deepEqual(changedFields({ ...draft, note: 'a' }, draft), { note: null });
+    assert.deepEqual(changedFields(draft, { ...draft, categoryId: 'cafe' }), { category_id: 'cafe', type: 'expense' });
+    assert.equal(canApplyToRepeat(changedFields(draft, { ...draft, happenedOn: '2026-12-31' })), false);
+    assert.equal(canApplyToRepeat(changedFields(draft, { ...draft, happenedOn: '2026-12-31', amount: '1' })), true);
   });
 
   it('converts back to the stored fields', () => {
