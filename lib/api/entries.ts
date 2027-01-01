@@ -1,7 +1,6 @@
 import { withNormalizedCategory } from '@/lib/api/normalize';
 import type { CategoryAmountRow, EntryRow, EntryType, RawEntryRow, RepeatRow } from '@/lib/api/types';
 import type { EntryFields } from '@/lib/entryForm';
-import { isNetworkError } from '@/lib/errors';
 import { supabase } from '@/lib/supabaseClient';
 
 export function sumAmountsByCategory(rows: CategoryAmountRow[]): Map<string, number> {
@@ -161,6 +160,13 @@ export async function deleteRepeatEntries(userId: string, repeatId: string, from
   return data.length;
 }
 
+/** PostgREST が、呼ばれた関数を見つけられないときのコード。関数は実行されていない */
+const FUNCTION_NOT_FOUND = 'PGRST202';
+
+/**
+ * 「毎月くり返す」の記録を、全部の月まとめて登録する。全件が成功するか、1件も残らないかのどちらか
+ * @returns 登録した件数
+ */
 export async function createFixedExpenseEntries(params: {
   userId: string;
   type: EntryType;
@@ -178,11 +184,11 @@ export async function createFixedExpenseEntries(params: {
     p_happened_on_dates: params.dates,
     p_repeat_id: params.repeatId,
   });
-  if (!error && typeof data === 'number') return data;
-  // 登録は済んでいて、返事だけ届かなかったことがある。続けて登録すると二重になる
-  if (error && isNetworkError(error)) throw error;
+  if (!error) return data;
+  // ほかの失敗では、登録は済んでいて返事だけ届かなかったことがある。続けて登録すると二重になる
+  if (error.code !== FUNCTION_NOT_FOUND) throw error;
 
-  // 関数を使えないとき。1回の追加なので、途中までの登録は残らない
+  // 1回の追加なので、途中までの登録は残らない
   const { error: insertError } = await supabase.from('entries').insert(
     params.dates.map((happened_on) => ({
       type: params.type,
