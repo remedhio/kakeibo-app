@@ -84,11 +84,13 @@ export async function fetchCategoryAmountTotals(userId: string): Promise<Categor
   return { byCategory: sumAmountsByCategory(rows), uncategorized };
 }
 
-/** @returns 保存した記録のid */
-export async function insertEntry(entry: Record<string, unknown>): Promise<string> {
-  const { data, error } = await supabase.from('entries').insert(entry).select('id').single();
-  if (error) throw error;
-  return data.id;
+/** 同じidの記録がすでにあるときの、PostgreSQL のコード */
+const UNIQUE_VIOLATION = '23505';
+
+/** @param entry 保存をやり直すときは同じidを渡す。前の保存が届いていれば、二重に登録しない */
+export async function insertEntry(entry: { id: string } & Record<string, unknown>): Promise<void> {
+  const { error } = await supabase.from('entries').insert(entry);
+  if (error && error.code !== UNIQUE_VIOLATION) throw error;
 }
 
 export async function updateEntry(
@@ -165,6 +167,7 @@ const FUNCTION_NOT_FOUND = 'PGRST202';
 
 /**
  * 「毎月くり返す」の記録を、全部の月まとめて登録する。全件が成功するか、1件も残らないかのどちらか
+ * @param params.repeatId 保存をやり直すときは同じidを渡す。前の保存が届いていれば、二重に登録しない
  * @returns 登録した件数
  */
 export async function createFixedExpenseEntries(params: {
@@ -176,6 +179,9 @@ export async function createFixedExpenseEntries(params: {
   dates: string[];
   repeatId: string;
 }): Promise<number> {
+  const registered = await fetchRepeatEntries(params.userId, params.repeatId);
+  if (registered.length > 0) return registered.length;
+
   const { data, error } = await supabase.rpc('create_fixed_expense_entries', {
     p_type: params.type,
     p_amount: params.amount,

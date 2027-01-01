@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it, mock } from 'node:test';
 
-import { createFixedExpenseEntries, sumAmountsByCategory } from './entries';
+import { createFixedExpenseEntries, insertEntry, sumAmountsByCategory } from './entries';
 
 describe('sumAmountsByCategory', () => {
   it('aggregates amounts per category_id', () => {
@@ -32,6 +32,42 @@ describe('sumAmountsByCategory', () => {
   });
 });
 
+type Reply = { status: number; body?: unknown } | Error;
+
+/** 通信だけを差し替える。返事は順に使い、足りなければ失敗させる */
+function stubFetch(...replies: Reply[]) {
+  const requests: { call: string; body: unknown }[] = [];
+  mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit) => {
+    const call = `${init?.method} ${new URL(input instanceof Request ? input.url : input).pathname}`;
+    requests.push({ call, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+    const reply = replies.shift();
+    assert.ok(reply, `unexpected request: ${call}`);
+    if (reply instanceof Error) throw reply;
+    return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), { status: reply.status });
+  });
+  return requests;
+}
+
+afterEach(() => mock.restoreAll());
+
+describe('insertEntry', () => {
+  it('sends the given id', async () => {
+    const requests = stubFetch({ status: 201 });
+    await insertEntry({ id: 'entry-1', amount: 100 });
+    assert.deepEqual(requests, [{ call: 'POST /rest/v1/entries', body: { id: 'entry-1', amount: 100 } }]);
+  });
+
+  it('succeeds when an earlier attempt already saved the same id', async () => {
+    stubFetch({ status: 409, body: { code: '23505', message: 'duplicate key value' } });
+    await insertEntry({ id: 'entry-1', amount: 100 });
+  });
+
+  it('throws other failures', async () => {
+    stubFetch({ status: 403, body: { code: '42501', message: 'denied' } });
+    await assert.rejects(insertEntry({ id: 'entry-1', amount: 100 }), { code: '42501' });
+  });
+});
+
 describe('createFixedExpenseEntries', () => {
   const params = {
     userId: 'user-1',
@@ -43,7 +79,6 @@ describe('createFixedExpenseEntries', () => {
     repeatId: 'repeat-1',
   };
 
-  type Reply = { status: number; body?: unknown } | Error;
   const functionNotFound: Reply = {
     status: 404,
     body: {
@@ -54,37 +89,36 @@ describe('createFixedExpenseEntries', () => {
     },
   };
 
-  /** 通信だけを差し替える。返事は順に使い、足りなければ失敗させる */
-  function stubFetch(...replies: Reply[]) {
-    const requests: { path: string; body: unknown }[] = [];
-    mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit) => {
-      const { pathname } = new URL(input instanceof Request ? input.url : input);
-      requests.push({ path: pathname, body: JSON.parse(String(init?.body)) });
-      const reply = replies.shift();
-      assert.ok(reply, `unexpected request: ${pathname}`);
-      if (reply instanceof Error) throw reply;
-      return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), { status: reply.status });
-    });
-    return requests;
-  }
-
-  const RPC = '/rest/v1/rpc/create_fixed_expense_entries';
-  const ENTRIES = '/rest/v1/entries';
-
-  afterEach(() => mock.restoreAll());
+  const RPC = 'POST /rest/v1/rpc/create_fixed_expense_entries';
+  const INSERT = 'POST /rest/v1/entries';
+  /** 登録済みかを確かめる読み取り */
+  const CHECK = 'GET /rest/v1/entries';
+  const notRegistered: Reply = { status: 200, body: [] };
 
   it('returns the count from the RPC without inserting again', async () => {
-    const requests = stubFetch({ status: 200, body: 3 });
+    const requests = stubFetch(notRegistered, { status: 200, body: 3 });
     assert.equal(await createFixedExpenseEntries(params), 3);
-    assert.deepEqual(requests.map((r) => r.path), [RPC]);
+    assert.deepEqual(requests.map((r) => r.call), [CHECK, RPC]);
+  });
+
+  it('registers nothing when an earlier attempt already did', async () => {
+    const requests = stubFetch({ status: 200, body: params.dates.map((happened_on, i) => ({ id: `${i}`, happened_on })) });
+    assert.equal(await createFixedExpenseEntries(params), 3);
+    assert.deepEqual(requests.map((r) => r.call), [CHECK]);
+  });
+
+  it('registers nothing when it cannot tell whether an earlier attempt did', async () => {
+    const requests = stubFetch(new TypeError('Failed to fetch'));
+    await assert.rejects(createFixedExpenseEntries(params), { message: /Failed to fetch/ });
+    assert.deepEqual(requests.map((r) => r.call), [CHECK]);
   });
 
   it('inserts every month in one request when the RPC is not deployed', async () => {
-    const requests = stubFetch(functionNotFound, { status: 201 });
+    const requests = stubFetch(notRegistered, functionNotFound, { status: 201 });
     assert.equal(await createFixedExpenseEntries(params), 3);
-    assert.deepEqual(requests.map((r) => r.path), [RPC, ENTRIES]);
+    assert.deepEqual(requests.map((r) => r.call), [CHECK, RPC, INSERT]);
     assert.deepEqual(
-      requests[1].body,
+      requests[2].body,
       params.dates.map((happened_on) => ({
         type: 'expense',
         amount: 80000,
@@ -98,9 +132,9 @@ describe('createFixedExpenseEntries', () => {
   });
 
   it('throws when the fallback insert fails', async () => {
-    const requests = stubFetch(functionNotFound, { status: 403, body: { code: '42501', message: 'denied' } });
+    const requests = stubFetch(notRegistered, functionNotFound, { status: 403, body: { code: '42501', message: 'denied' } });
     await assert.rejects(createFixedExpenseEntries(params), { code: '42501' });
-    assert.equal(requests.length, 2);
+    assert.equal(requests.length, 3);
   });
 
   const otherFailures: [string, Reply, object][] = [
@@ -112,9 +146,9 @@ describe('createFixedExpenseEntries', () => {
   ];
   for (const [name, reply, expected] of otherFailures) {
     it(`throws without inserting when ${name}`, async () => {
-      const requests = stubFetch(reply);
+      const requests = stubFetch(notRegistered, reply);
       await assert.rejects(createFixedExpenseEntries(params), expected);
-      assert.deepEqual(requests.map((r) => r.path), [RPC]);
+      assert.deepEqual(requests.map((r) => r.call), [CHECK, RPC]);
     });
   }
 });
