@@ -1,5 +1,7 @@
 import { withNormalizedCategory } from '@/lib/api/normalize';
-import type { CategoryAmountRow, EntryRow, EntryType, RawEntryRow } from '@/lib/api/types';
+import type { CategoryAmountRow, EntryRow, EntryType, RawEntryRow, RepeatRow } from '@/lib/api/types';
+import type { EntryFields } from '@/lib/entryForm';
+import { isNetworkError } from '@/lib/errors';
 import { supabase } from '@/lib/supabaseClient';
 
 export function sumAmountsByCategory(rows: CategoryAmountRow[]): Map<string, number> {
@@ -114,6 +116,51 @@ export async function deleteEntry(userId: string, id: string): Promise<void> {
   if (error) throw error;
 }
 
+/** 同じくり返しの記録（古い順） */
+export async function fetchRepeatEntries(userId: string, repeatId: string): Promise<RepeatRow[]> {
+  const { data, error } = await supabase
+    .from('entries')
+    .select('id, happened_on')
+    .eq('user_id', userId)
+    .is('household_id', null)
+    .eq('repeat_id', repeatId)
+    .order('happened_on');
+  if (error) throw error;
+  return data ?? [];
+}
+
+/**
+ * 開いている記録と、同じくり返しのそれより後の記録を、1回の処理で直す
+ * @param changes 変えた項目だけ。日付は、開いている1件だけに反映される
+ * @returns 直した件数
+ */
+export async function updateRepeatEntries(entryId: string, changes: Partial<EntryFields>): Promise<number> {
+  const { data, error } = await supabase.rpc('update_repeat_entries', {
+    p_entry_id: entryId,
+    p_changes: changes,
+  });
+  if (error) throw error;
+  return data;
+}
+
+/**
+ * 同じくり返しの記録を、まとめて削除する
+ * @param from この日付以降だけを削除する。省略すると全部
+ * @returns 削除した件数
+ */
+export async function deleteRepeatEntries(userId: string, repeatId: string, from?: string): Promise<number> {
+  let query = supabase
+    .from('entries')
+    .delete()
+    .eq('user_id', userId)
+    .is('household_id', null)
+    .eq('repeat_id', repeatId);
+  if (from) query = query.gte('happened_on', from);
+  const { data, error } = await query.select('id');
+  if (error) throw error;
+  return data.length;
+}
+
 export async function createFixedExpenseEntries(params: {
   userId: string;
   type: EntryType;
@@ -121,6 +168,7 @@ export async function createFixedExpenseEntries(params: {
   categoryId: string;
   note: string;
   dates: string[];
+  repeatId: string;
 }): Promise<number> {
   const { data, error } = await supabase.rpc('create_fixed_expense_entries', {
     p_type: params.type,
@@ -128,19 +176,24 @@ export async function createFixedExpenseEntries(params: {
     p_category_id: params.categoryId,
     p_note: params.note,
     p_happened_on_dates: params.dates,
+    p_repeat_id: params.repeatId,
   });
   if (!error && typeof data === 'number') return data;
+  // 登録は済んでいて、返事だけ届かなかったことがある。続けて登録すると二重になる
+  if (error && isNetworkError(error)) throw error;
 
-  for (const happened_on of params.dates) {
-    const { error: insertError } = await supabase.from('entries').insert({
+  // 関数を使えないとき。1回の追加なので、途中までの登録は残らない
+  const { error: insertError } = await supabase.from('entries').insert(
+    params.dates.map((happened_on) => ({
       type: params.type,
       amount: params.amount,
       happened_on,
       category_id: params.categoryId,
       note: params.note,
       user_id: params.userId,
-    });
-    if (insertError) throw insertError;
-  }
+      repeat_id: params.repeatId,
+    }))
+  );
+  if (insertError) throw insertError;
   return params.dates.length;
 }

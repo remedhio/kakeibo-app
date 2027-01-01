@@ -64,8 +64,16 @@ export function isDraftChanged(before: EntryDraft, after: EntryDraft): boolean {
   );
 }
 
+export type EntryFields = {
+  type: EntryType;
+  amount: number;
+  happened_on: string;
+  category_id: string | null;
+  note: string | null;
+};
+
 /** データベースに入れる形にする */
-export function toEntryFields(draft: EntryDraft) {
+export function toEntryFields(draft: EntryDraft): EntryFields {
   return {
     type: draft.type,
     amount: Number(draft.amount),
@@ -73,4 +81,25 @@ export function toEntryFields(draft: EntryDraft) {
     category_id: draft.categoryId,
     note: draft.note.trim() || null,
   };
+}
+
+/** くり返しの記録にまとめて反映する、変えた項目だけを取り出す */
+export function changedFields(before: EntryDraft, after: EntryDraft): Partial<EntryFields> {
+  const was = toEntryFields(before);
+  const now = toEntryFields(after);
+  const changes: Partial<EntryFields> = {};
+  if (was.amount !== now.amount) changes.amount = now.amount;
+  if (was.note !== now.note) changes.note = now.note;
+  if (was.happened_on !== now.happened_on) changes.happened_on = now.happened_on;
+  // 先に1件だけ収支の種類を変えた記録があっても、カテゴリと食い違わないよう、いつも一緒に変える
+  if (was.category_id !== now.category_id || was.type !== now.type) {
+    changes.category_id = now.category_id;
+    changes.type = now.type;
+  }
+  return changes;
+}
+
+/** 日付のほかに、くり返しの記録にまとめて反映できる変更があるか */
+export function canApplyToRepeat(changes: Partial<EntryFields>): boolean {
+  return Object.keys(changes).some((key) => key !== 'happened_on');
 }

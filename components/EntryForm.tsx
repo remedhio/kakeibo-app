@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode, type RefObject } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
+import { RepeatInfo } from '@/components/RepeatInfo';
 import {
   AppText,
   Button,
@@ -54,6 +55,7 @@ type Props = {
   successMessage?: string | null;
   /** 完了のお知らせの横に「取り消す」を出す */
   onUndo?: () => void;
+  undoLabel?: string;
   undoing?: boolean;
   /** 今の入力内容。画面側が、あとから読むために渡す */
   valuesRef?: RefObject<EntryFormValues | null>;
@@ -67,6 +69,8 @@ type Props = {
   onClose?: () => void;
   onDelete?: () => void;
   onOpenTrend?: (categoryId: string, values: EntryFormValues) => void;
+  /** くり返しで作った記録の、期間と件数 */
+  repeatRange?: string | null;
   /** フォームの上に出すお知らせ */
   children?: ReactNode;
 };
@@ -87,6 +91,7 @@ export function EntryForm({
   submitError,
   successMessage,
   onUndo,
+  undoLabel = '取り消す',
   undoing,
   valuesRef,
   series,
@@ -96,6 +101,7 @@ export function EntryForm({
   onClose,
   onDelete,
   onOpenTrend,
+  repeatRange,
   children,
 }: Props) {
   const [type, setType] = useState<EntryType>(initial?.type ?? 'expense');
@@ -109,9 +115,9 @@ export function EntryForm({
     [initial?.type ?? 'expense']: initial?.selectedParentId,
   });
   const [selectedDate, setSelectedDate] = useState(initial?.selectedDate ?? new Date());
-  const [repeat, setRepeat] = useState(false);
-  const [startDate, setStartDate] = useState(() => addMonths(new Date(), 0));
-  const [endDate, setEndDate] = useState(() => addMonths(new Date(), REPEAT_MONTHS - 1));
+  const [repeat, setRepeat] = useState(initial?.isFixedExpense ?? false);
+  const [startDate, setStartDate] = useState(() => initial?.startDate ?? addMonths(new Date(), 0));
+  const [endDate, setEndDate] = useState(() => initial?.endDate ?? addMonths(new Date(), REPEAT_MONTHS - 1));
   const [attempted, setAttempted] = useState(false);
 
   const { categories: displayCategories, idMap } = useMemo(
@@ -194,9 +200,9 @@ export function EntryForm({
             <View style={styles.saved}>
               <Notice tone="success" message={successMessage} style={{ flexShrink: 1 }} />
               {onUndo ? (
-                <Tap label="取り消す" onPress={onUndo} disabled={undoing || loading} style={styles.undo}>
+                <Tap label={undoLabel} onPress={onUndo} disabled={undoing || loading} style={styles.undo}>
                   <AppText variant="label" strong style={styles.undoText}>
-                    取り消す
+                    {undoLabel}
                   </AppText>
                 </Tap>
               ) : null}
@@ -255,6 +261,11 @@ export function EntryForm({
         </View>
       )}
 
+      {repeatRange ? (
+        <View style={{ marginTop: -spacing.xxs }}>
+          <RepeatInfo range={repeatRange} />
+        </View>
+      ) : null}
       {series && !isFixedExpense && !isDay(today) ? (
         <View aria-live="polite" style={styles.series}>
           <AppText variant="label" style={styles.seriesText}>

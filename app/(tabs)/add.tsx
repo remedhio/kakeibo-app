@@ -4,16 +4,19 @@ import { useIsFocused } from '@react-navigation/native';
 import { EntryForm, EntryFormValues } from '@/components/EntryForm';
 import { ErrorState, LoadingState, Notice, Screen } from '@/components/ui';
 import { useCategories } from '@/hooks/useCategories';
-import { createFixedExpenseEntries, deleteEntry, insertEntry } from '@/lib/api/entries';
+import { createFixedExpenseEntries, deleteEntry, deleteRepeatEntries, insertEntry } from '@/lib/api/entries';
 import { invalidateEntryData } from '@/lib/api/keys';
 import { failureMessage } from '@/lib/errors';
 import { formatCurrency, formatMonthDay, generateMonthlyDates, toISODate } from '@/lib/format';
+import { createUuid } from '@/lib/uuid';
 import { useAuth } from '@/providers/AuthProvider';
 
 const TITLE = '記録を追加';
 const PASSWORD_UPDATED_MESSAGE = 'パスワードを更新しました。新しいパスワードでログインできます。';
 
-type Undo = { id: string; values: EntryFormValues; seriesKey: number };
+/** 保存したもの。くり返しでは、作った記録すべてに付いた印を持つ */
+type Saved = { id: string } | { repeatId: string; count: number };
+type Undo = { saved: Saved; values: EntryFormValues; seriesKey: number };
 type SavedNotice = { message: string; undo?: Undo };
 
 /** 同じ日付で続けて保存した件数と合計。日付を変えるたびに key を変えて、0から数え直す */
@@ -47,23 +50,38 @@ export default function AddEntryScreen() {
   };
 
   const createMutation = useMutation({
-    mutationFn: async (values: EntryFormValues): Promise<{ message: string; id?: string }> => {
+    mutationFn: async (values: EntryFormValues): Promise<{ message: string; saved: Saved }> => {
       const amount = Number(values.amount);
       const name = categories.find((c) => c.id === values.categoryId)?.name ?? '';
-      const saved = `${name} ${formatCurrency(amount)} を`;
+      const what = `${name} ${formatCurrency(amount)} を`;
       if (values.isFixedExpense) {
         const note =
           values.note.trim() ||
           `${toISODate(values.startDate)}〜${toISODate(values.endDate)}の固定費`;
-        const insertedCount = await createFixedExpenseEntries({
+        const dates = generateMonthlyDates(values.startDate, values.endDate);
+        // 1か月だけなら、くり返しではなく1件の記録にする
+        if (dates.length === 1) {
+          const id = await insertEntry({
+            type: values.type,
+            amount,
+            happened_on: dates[0],
+            category_id: values.categoryId,
+            note,
+            user_id: userId!,
+          });
+          return { message: `${what}1件保存しました`, saved: { id } };
+        }
+        const repeatId = createUuid();
+        const count = await createFixedExpenseEntries({
           userId: userId!,
           type: values.type,
           amount,
           categoryId: values.categoryId!,
           note,
-          dates: generateMonthlyDates(values.startDate, values.endDate),
+          dates,
+          repeatId,
         });
-        return { message: `${saved}${insertedCount}件保存しました` };
+        return { message: `${what}${count}件保存しました`, saved: { repeatId, count } };
       }
       const happenedOn = toISODate(values.selectedDate);
       const id = await insertEntry({
@@ -74,18 +92,18 @@ export default function AddEntryScreen() {
         note: values.note.trim() || null,
         user_id: userId!,
       });
-      return { message: `${saved}${formatMonthDay(happenedOn)}に保存しました`, id };
+      return { message: `${what}${formatMonthDay(happenedOn)}に保存しました`, saved: { id } };
     },
-    onSuccess: ({ message, id }, values) => {
-      const { type, selectedParentId, selectedDate, amount } = values;
+    onSuccess: ({ message, saved }, values) => {
+      const { type, selectedParentId, selectedDate, amount, isFixedExpense } = values;
       dismissPasswordUpdated();
       // 保存中に画面を離れていたら、離れたときと同じく出さない
-      if (focused) setNotice({ message, undo: id ? { id, values, seriesKey: series.key } : undefined });
-      if (id) setSeries((s) => ({ ...s, count: s.count + 1, total: s.total + Number(amount) }));
+      if (focused) setNotice({ message, undo: { saved, values, seriesKey: series.key } });
+      if (!isFixedExpense) setSeries((s) => ({ ...s, count: s.count + 1, total: s.total + Number(amount) }));
       // 続けて記録しやすいように、保存したあとも日付と、開いていた親カテゴリは残す
       restart({ type, selectedParentId, selectedDate });
     },
-    // 固定費は途中まで登録されて失敗することがあるので、失敗でも取り直す
+    // 登録できていても、返事が届かず失敗になることがあるので、失敗でも取り直す
     onSettled: () => {
       busyRef.current = false;
       invalidateEntryData(queryClient);
@@ -93,10 +111,15 @@ export default function AddEntryScreen() {
   });
 
   const undoMutation = useMutation({
-    mutationFn: ({ id }: Undo) => deleteEntry(userId!, id),
+    mutationFn: async ({ saved }: Undo) => {
+      if ('id' in saved) await deleteEntry(userId!, saved.id);
+      else await deleteRepeatEntries(userId!, saved.repeatId);
+    },
     onSuccess: (_data, { values, seriesKey }) => {
       const amount = Number(values.amount);
-      setSeries((s) => (s.key === seriesKey ? { ...s, count: s.count - 1, total: s.total - amount } : s));
+      if (!values.isFixedExpense) {
+        setSeries((s) => (s.key === seriesKey ? { ...s, count: s.count - 1, total: s.total - amount } : s));
+      }
       const now = valuesRef.current;
       if (now && (now.amount || now.note.trim() || now.categoryId)) {
         // 次の入力を始めていたら、その内容を残す
@@ -158,6 +181,7 @@ export default function AddEntryScreen() {
       }
       successMessage={notice?.message}
       onUndo={undo && (() => onUndo(undo))}
+      undoLabel={undo && 'count' in undo.saved ? `${undo.saved.count}件を取り消す` : '取り消す'}
       undoing={undoMutation.isPending}
       valuesRef={valuesRef}
       series={series}

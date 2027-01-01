@@ -1,11 +1,14 @@
 import { createElement, type CSSProperties, type ReactNode } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
-import { AppText, Button, DateField, Icon, Notice, Tap } from '@/components/ui';
+import { RepeatInfo } from '@/components/RepeatInfo';
+import { RepeatScopeDialog } from '@/components/RepeatScopeDialog';
+import { AppText, Button, DateField, ErrorState, Icon, LoadingState, Notice, Tap } from '@/components/ui';
 import { colors, fonts, layout, numeric, radius, spacing, typography } from '@/constants/theme';
 import type { EntryPanelState } from '@/hooks/useEntryPanel';
 import type { CategoryRow } from '@/lib/categories';
 import { parseAmountInput } from '@/lib/entryForm';
 import { sortParentCategories, toISODate } from '@/lib/format';
+import { repeatSummary } from '@/lib/repeat';
 import { UNCATEGORIZED, byOrder } from '@/lib/summary';
 
 type Props = {
@@ -16,22 +19,34 @@ type Props = {
 
 /** Web のPC版で、収支の表の横に出す編集欄 */
 export function EntryPanel({ panel, categories, onOpenTrend }: Props) {
-  const { draft, inputError } = panel;
-  if (!draft) return null;
+  const { saved, draft, inputError, repeat } = panel;
+  if (!saved || !draft) return null;
   const category = categories.find((c) => c.id === draft.categoryId);
   const amountInvalid = inputError?.field === 'amount';
 
+  const header = (
+    <View style={styles.header}>
+      <AppText variant="section" heading={2}>
+        記録を編集
+      </AppText>
+      <Tap label="閉じる" onPress={panel.close} style={styles.close}>
+        <Icon name="close" size={18} />
+      </Tap>
+    </View>
+  );
+
+  if (!repeat.ready) {
+    return (
+      <View role="region" aria-label="記録を編集" style={styles.card}>
+        {header}
+        {repeat.isError ? <ErrorState onRetry={() => repeat.refetch()} /> : <LoadingState />}
+      </View>
+    );
+  }
+
   return (
     <View role="region" aria-label="記録を編集" style={styles.card}>
-      <View style={styles.header}>
-        <AppText variant="section" heading={2}>
-          記録を編集
-        </AppText>
-        <Tap label="閉じる" onPress={panel.close} style={styles.close}>
-          <Icon name="close" size={18} />
-        </Tap>
-      </View>
-
+      {header}
       <Field label="金額">
         <View style={[styles.amount, amountInvalid && { borderColor: colors.danger }]}>
           <AppText variant="subFigure">¥</AppText>
@@ -56,6 +71,7 @@ export function EntryPanel({ panel, categories, onOpenTrend }: Props) {
           />
         </View>
       </Field>
+      {repeat.range ? <RepeatInfo range={repeat.range} /> : null}
       <Field label="カテゴリ">
         <CategorySelect
           categories={categories}
@@ -99,8 +115,8 @@ export function EntryPanel({ panel, categories, onOpenTrend }: Props) {
         </View>
       ) : (
         <View style={{ gap: spacing.xs }}>
-          <Notice message={inputError?.message ?? panel.error} />
-          <Button title="更新" variant="secondary" onPress={panel.update} loading={panel.updating} style={styles.update} />
+          <Notice message={inputError?.message ?? (panel.scoping ? null : panel.error)} />
+          <Button title="更新" variant="secondary" onPress={panel.update} loading={panel.updating && !panel.scoping} style={styles.update} />
           <View style={styles.links}>
             {category ? (
               <Tap label={`${category.name}の推移を見る`} onPress={() => onOpenTrend(category.id)} style={styles.trend}>
@@ -124,6 +140,17 @@ export function EntryPanel({ panel, categories, onOpenTrend }: Props) {
           </View>
         </View>
       )}
+
+      <RepeatScopeDialog
+        action={panel.scoping}
+        scope={repeat.scope}
+        summary={repeatSummary(categories, saved, panel.scoping === 'delete' ? saved : draft)}
+        dateChanged={draft.happenedOn !== saved.happenedOn}
+        pending={panel.scopePending}
+        error={panel.error}
+        onSelect={panel.selectScope}
+        onCancel={panel.cancelScope}
+      />
     </View>
   );
 }

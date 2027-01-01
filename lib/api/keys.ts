@@ -8,6 +8,7 @@ export const queryKeys = {
   entry: (userId?: string, id?: string) => ['entry', userId, id] as const,
   categoryEntries: (userId?: string, categoryId?: string, start?: string) =>
     ['categoryEntries', userId, categoryId, start] as const,
+  repeatEntries: (userId?: string, repeatId?: string | null) => ['repeatEntries', userId, repeatId] as const,
 };
 
 /**
@@ -17,5 +18,6 @@ export const queryKeys = {
 export function invalidateEntryData(queryClient: QueryClient): Promise<void> {
   queryClient.invalidateQueries({ queryKey: ['categoryTotals'] });
   queryClient.invalidateQueries({ queryKey: ['categoryEntries'] });
+  queryClient.invalidateQueries({ queryKey: ['repeatEntries'] });
   return queryClient.invalidateQueries({ queryKey: ['entries'] });
 }

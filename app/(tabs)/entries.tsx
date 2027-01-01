@@ -18,6 +18,7 @@ import {
 } from '@/components/ui';
 import { colors, layout, radius, spacing } from '@/constants/theme';
 import { useEntryPanel } from '@/hooks/useEntryPanel';
+import { useFlash } from '@/hooks/useFlash';
 import { useIsCompact, useIsWide } from '@/hooks/useIsCompact';
 import { useMonthEntries } from '@/hooks/useMonthEntries';
 import type { EntryRow, EntryType } from '@/lib/api/types';
@@ -43,6 +44,7 @@ export default function EntriesScreen() {
   const resolve = categoryResolver(categories);
 
   const wide = useIsWide();
+  const flash = useFlash();
   const roomForPanel = !useIsCompact(layout.editPanelBreakpoint);
   const hasPanel = Platform.OS === 'web' && roomForPanel;
   const panel = useEntryPanel(entries, resolve);
@@ -99,6 +101,7 @@ export default function EntriesScreen() {
   const stepper = <MonthStepper value={month} onChange={changeMonth} />;
   const filters = (
     <>
+      <Notice tone="success" message={flash} />
       <View style={styles.segments}>
         {segments.map((s) => {
           const selected = s.value === type;

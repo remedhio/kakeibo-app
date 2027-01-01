@@ -11,6 +11,7 @@ import {
   GroupBody,
   Icon,
   LoadingState,
+  Notice,
   Screen,
   Tap,
   categoryLook,
@@ -19,6 +20,7 @@ import {
 import { MonthlyBars } from '@/components/MonthlyBars';
 import { colors, layout, radius, spacing } from '@/constants/theme';
 import { useCategories } from '@/hooks/useCategories';
+import { useFlash } from '@/hooks/useFlash';
 import { fetchCategoryEntries } from '@/lib/api/entries';
 import { queryKeys } from '@/lib/api/keys';
 import { formatCurrency, formatDay, formatMonth, formatSigned, monthRange, parseMonthValue } from '@/lib/format';
@@ -31,6 +33,7 @@ export default function TrendScreen() {
   const { category: categoryId, month, end } = useLocalSearchParams<Params>();
   const navigation = useNavigation<{ setParams: (params: Params) => void }>();
   const [tableOpen, setTableOpen] = useState(false);
+  const flash = useFlash();
 
   const userId = useAuth().session?.user?.id;
   const categories = useCategories();
@@ -73,6 +76,7 @@ export default function TrendScreen() {
 
   return (
     <Screen title={category.name} titleNote={parent?.name} left={<BackButton />}>
+      <Notice tone="success" message={flash} />
       <View style={styles.card}>
         <View style={styles.cardLabel}>
           <Icon name={look.icon} size={15} color={look.color} />
