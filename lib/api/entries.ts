@@ -68,15 +68,30 @@ export type CategoryTotals = {
   uncategorized: Record<EntryType, number>;
 };
 
+type TotalRow = CategoryAmountRow & { id: string; type: EntryType };
+
+/** 全部の記録。1回の返事の件数には上限（Supabase の初期値は1000件）があるので、残りがなくなるまで続きを取る */
+async function fetchAllAmounts(userId: string): Promise<TotalRow[]> {
+  const rows: TotalRow[] = [];
+  for (;;) {
+    let query = supabase
+      .from('entries')
+      .select('id, category_id, amount, type', { count: 'exact' })
+      .eq('user_id', userId)
+      .is('household_id', null)
+      .order('id');
+    if (rows.length > 0) query = query.gt('id', rows[rows.length - 1].id);
+    const { data, error, count } = await query;
+    if (error) throw error;
+    rows.push(...(data as TotalRow[]));
+    // count は、まだ取っていなかった記録の数
+    if (data.length === 0 || data.length === count) return rows;
+  }
+}
+
 /** カテゴリ管理に出す累計 */
 export async function fetchCategoryAmountTotals(userId: string): Promise<CategoryTotals> {
-  const { data, error } = await supabase
-    .from('entries')
-    .select('category_id, amount, type')
-    .eq('user_id', userId)
-    .is('household_id', null);
-  if (error) throw error;
-  const rows = (data ?? []) as (CategoryAmountRow & { type: EntryType })[];
+  const rows = await fetchAllAmounts(userId);
   const uncategorized = { income: 0, expense: 0 };
   rows.forEach((row) => {
     if (!row.category_id) uncategorized[row.type] += row.amount;

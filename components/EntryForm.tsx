@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { RepeatInfo } from '@/components/RepeatInfo';
@@ -18,6 +18,7 @@ import {
 } from '@/components/ui';
 import { colors, layout, numeric, radius, spacing, typography } from '@/constants/theme';
 import type { EntryType } from '@/lib/api/types';
+import { useToday } from '@/hooks/useToday';
 import { collapseCategoriesForDisplay } from '@/lib/categories';
 import { parseAmountInput, validateEntryForm } from '@/lib/entryForm';
 import { addMonths, formatCurrency, formatDay, formatMonth, generateMonthlyDates, sortParentCategories, toISODate } from '@/lib/format';
@@ -63,6 +64,8 @@ type Props = {
   series?: { count: number; total: number };
   /** 別の日付に変えたとき */
   onDateChange?: () => void;
+  /** 何も入力していない間は、日付が変わったら「今日」も次の日に進める */
+  followToday?: boolean;
   /** 固定費を「毎月くり返す」で登録できるようにする */
   allowRepeat?: boolean;
   onSubmit: (values: EntryFormValues) => void;
@@ -96,6 +99,7 @@ export function EntryForm({
   valuesRef,
   series,
   onDateChange,
+  followToday,
   allowRepeat,
   onSubmit,
   onClose,
@@ -170,13 +174,22 @@ export function EntryForm({
     if (!inputError) onSubmit(values);
   };
 
-  const today = new Date();
+  const todayISO = useToday();
+  const today = new Date(`${todayISO}T00:00:00`);
   const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
   const isDay = (day: Date) => toISODate(day) === toISODate(selectedDate);
   const changeDate = (next: Date) => {
     if (!isDay(next)) onDateChange?.();
     setSelectedDate(next);
   };
+  const shownToday = useRef(todayISO);
+  useEffect(() => {
+    const before = shownToday.current;
+    shownToday.current = todayISO;
+    const empty = !amount && !note.trim() && !category;
+    if (followToday && before !== todayISO && empty && toISODate(selectedDate) === before) changeDate(today);
+    // 日付が変わったときだけ確かめる
+  }, [todayISO]);
 
   return (
     <Screen

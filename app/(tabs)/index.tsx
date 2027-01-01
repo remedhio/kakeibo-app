@@ -18,6 +18,7 @@ import {
 } from '@/components/ui';
 import { layout, spacing } from '@/constants/theme';
 import { useIsWide } from '@/hooks/useIsCompact';
+import { useFlash } from '@/hooks/useFlash';
 import { useMonthEntries } from '@/hooks/useMonthEntries';
 import { useSignOut } from '@/hooks/useSignOut';
 import { formatMonth, toMonthValue } from '@/lib/format';
@@ -28,6 +29,7 @@ const TITLE = 'ダッシュボード';
 export default function DashboardScreen() {
   const wide = useIsWide();
   const [month, setMonth] = useState(new Date());
+  const flash = useFlash();
   const { entries, categories, isLoading, isError, retry } = useMonthEntries(month);
 
   const income = sumAmounts(entries, 'income');
@@ -55,6 +57,7 @@ export default function DashboardScreen() {
         stepper
       )}
 
+      <Notice tone="success" message={flash} />
       {isLoading ? <LoadingState /> : null}
       {isError ? <ErrorState onRetry={retry} /> : null}
       {!isLoading && !isError ? (
@@ -78,7 +81,7 @@ export default function DashboardScreen() {
               />
             </>
           ) : (
-            <EmptyState title="この月の記録はまだありません" message="追加タブから最初の記録を登録しましょう。" />
+            <EmptyState title="この月の記録はまだありません" message="最初の記録を追加しましょう。" />
           )}
         </View>
       ) : null}
