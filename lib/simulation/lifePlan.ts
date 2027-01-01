@@ -32,24 +32,30 @@ import {
 // ライフプランの試算。金額の単位は万円。
 // 1年ごとに計算し、内部はすべて「今の価値」（物価上昇分を割り引いた額）で持つ。
 
-type Person = 'self' | 'partner';
+export type Person = 'self' | 'partner';
 
 type EventBase = {
   label: string;
-  /** 自分の年齢 */
+  /** 始まる年の、自分の年齢 */
   age: number;
-  /** この年数ごとにくり返す。75歳になる前まで */
+  /** 最後の年の、自分の年齢。なければ、その年だけ（repeatYears があれば74歳まで） */
+  untilAge?: number;
+  /** この年数ごとにくり返す。なければ、untilAge まで毎年 */
   repeatYears?: number;
 };
 
 export type LifeEvent = EventBase &
   (
+    /** amount は、起きる年ごとの額 */
     | { kind: 'expense' | 'income'; amount: number }
-    /** 転職。その年から年収が変わる */
-    | { kind: 'job'; salary: number }
+    /** 年収が変わる。untilAge があれば、その後は前の年収に戻る */
+    | { kind: 'job'; who: Person; salary: number }
     /** 仕事を休む。その間の収入は0 */
-    | { kind: 'break'; years: number }
+    | { kind: 'break'; who: Person; years: number }
   );
+
+/** 住宅ローンの借り方。連帯保証は、配偶者の収入も合わせて審査を受け、自分だけが借りる */
+export type LoanType = 'single' | 'pair' | 'jointDebt' | 'jointGuarantee';
 
 /** 試算の条件。率は % で持つ（3 = 3%） */
 export type LifePlan = {
@@ -123,8 +129,20 @@ export type LifePlan = {
   housingCreditCap: number;
   /** 税金や修理など（月） */
   homeUpkeep: number;
-  /** 自分が亡くなるとローンがなくなる（団体信用生命保険） */
+  loanType: LoanType;
+  /** 団体信用生命保険に入る。借りた人が亡くなると、ローンがなくなる */
   loanInsured: boolean;
+  /** ペアローンと連帯債務で、どちらが亡くなっても全部なくなる（連生の団信） */
+  loanInsuredTogether: boolean;
+  /** 連帯債務で、自分が負担する割合 */
+  loanSelfSharePercent: number;
+  // ペアローンで、配偶者が借りる分。自分の分は残り
+  partnerLoanAmount: number;
+  partnerLoanYears: number;
+  partnerLoanRatePercent: number;
+  /** 今のペアローンの、配偶者の返済（月）と残りの年数 */
+  partnerLoanPayment: number;
+  partnerLoanYearsLeft: number;
 
   // 教育
   schooling: 'public' | 'privateFromHigh' | 'privateFromJunior';
@@ -193,7 +211,10 @@ export type LifeYear = {
   year: number;
   /** 今を1としたときの物価 */
   priceLevel: number;
+  /** この年に起きること */
   events: string[];
+  /** 前の年から続いていること */
+  ongoing: string[];
 
   /** 給料の手取り */
   wages: number;
@@ -230,6 +251,8 @@ export type LifeYear = {
   deathPayout: number;
   /** 自分の年金（税と保険料を引く前） */
   grossPension: number;
+  /** 実際に引けた住宅ローン控除 */
+  housingCredit: Record<Person, number>;
   self: WorkYear;
   partner: WorkYear;
 };
@@ -237,7 +260,8 @@ export type LifeYear = {
 const WORK_START_AGE = 22;
 const RAISE_UNTIL_AGE = 60;
 const CARE_AGE = 85;
-const REPEAT_UNTIL_AGE = 75;
+/** くり返すイベントの、ふだんの最後の年齢 */
+export const REPEAT_UNTIL_AGE = 74;
 /** 今までの平均年収の仮定。今の年収に対する率 */
 const PAST_SALARY_SHARE = 0.8;
 
@@ -281,13 +305,27 @@ function survivorChildBonus(children: number, year: number, rules: Rules): numbe
   return sum(monthly) / 12;
 }
 
-/** これから買う家のローン。金額は、借りたときの金額 */
-function newLoan(plan: LifePlan) {
-  const amount = plan.home === 'planToBuy' ? Math.max(0, plan.housePrice - plan.downPayment) : 0;
-  const rate = plan.loanRatePercent / 1200;
-  const months = Math.max(1, plan.loanYears * 12);
+/** 住宅ローンの1本分。金額は、そのときの金額 */
+export type Loan = {
+  owner: Person;
+  /** 借りる額。今払っているローンでは、わからないので0 */
+  amount: number;
+  yearlyPayment: number;
+  years: number;
+  /** 控除を受ける割合 */
+  creditShare: Record<Person, number>;
+  /** この人が亡くなると、なくなる */
+  clearedBy: Record<Person, boolean>;
+  balanceAfter: (paidMonths: number) => number;
+};
+
+function repayment(amount: number, years: number, ratePercent: number) {
+  const rate = ratePercent / 1200;
+  const months = Math.max(1, years * 12);
   const monthlyPayment = rate ? (amount * rate) / (1 - Math.pow(1 + rate, -months)) : amount / months;
   return {
+    amount,
+    years,
     yearlyPayment: monthlyPayment * 12,
     balanceAfter(paidMonths: number): number {
       if (!rate) return amount * (1 - paidMonths / months);
@@ -296,6 +334,60 @@ function newLoan(plan: LifePlan) {
     },
   };
 }
+
+/** 住宅ローン。ペアローンは2本、ほかは1本 */
+export function housingLoans(plan: LifePlan): Loan[] {
+  if (plan.home === 'rent') return [];
+  const pair = plan.loanType === 'pair';
+  const joint = plan.loanType === 'jointDebt';
+  const total = Math.max(0, plan.housePrice - plan.downPayment);
+  const partnerAmount = pair ? Math.min(total, plan.partnerLoanAmount) : 0;
+  const current = (monthly: number, years: number) => ({
+    amount: 0,
+    years,
+    yearlyPayment: monthly * 12,
+    balanceAfter: () => 0,
+  });
+  const buying = plan.home === 'planToBuy';
+  const together = (pair || joint) && plan.loanInsuredTogether;
+  const clearedBy = (owner: Person) => ({
+    self: plan.loanInsured && (together || owner === 'self'),
+    partner: plan.loanInsured && (together || owner === 'partner'),
+  });
+
+  const selfShare = joint ? plan.loanSelfSharePercent / 100 : 1;
+  const loans: Loan[] = [
+    {
+      ...(buying
+        ? repayment(total - partnerAmount, plan.loanYears, plan.loanRatePercent)
+        : current(plan.loanPayment, plan.loanYearsLeft)),
+      owner: 'self',
+      creditShare: { self: selfShare, partner: 1 - selfShare },
+      clearedBy: clearedBy('self'),
+    },
+  ];
+  if (pair) {
+    loans.push({
+      ...(buying
+        ? repayment(partnerAmount, plan.partnerLoanYears, plan.partnerLoanRatePercent)
+        : current(plan.partnerLoanPayment, plan.partnerLoanYearsLeft)),
+      owner: 'partner',
+      creditShare: { self: 0, partner: 1 },
+      clearedBy: clearedBy('partner'),
+    });
+  }
+  return loans.filter((loan) => loan.yearlyPayment > 0);
+}
+
+/** そのイベントが起きる年か */
+function happensAt(event: LifeEvent, age: number): boolean {
+  const last = event.untilAge ?? (event.repeatYears ? REPEAT_UNTIL_AGE : event.age);
+  return age >= event.age && age <= last && (age - event.age) % (event.repeatYears ?? 1) === 0;
+}
+
+/** 年収の変化や休みが続いている年か */
+const isActive = (event: LifeEvent, age: number) =>
+  age >= event.age && age <= (event.kind === 'break' ? event.age + event.years - 1 : (event.untilAge ?? Infinity));
 
 /** 老後の年金を決める、給料の記録 */
 class PensionRecord {
@@ -426,7 +518,7 @@ export function simulateLifePlan(plan: LifePlan, options: SimulationOptions = {}
 
   const hasPartner = plan.partner !== 'none';
   const buyIndex = plan.home === 'planToBuy' ? plan.buyAge - plan.age : -1;
-  const loan = newLoan(plan);
+  const loans = housingLoans(plan);
   const bonusShare = plan.salary ? Math.min(1, plan.bonus / plan.salary) : 0;
   const pensionLevel = plan.pensionLevelPercent / 100;
   const childName = (i: number) => (plan.childAges.length > 1 ? `子ども${i + 1}` : '子ども');
@@ -459,6 +551,7 @@ export function simulateLifePlan(plan: LifePlan, options: SimulationOptions = {}
     /** そのときの金額を、今の価値に直す率 */
     const toPresent = Math.pow(inflation, -index);
     const events: string[] = [];
+    const ongoing: string[] = [];
 
     const coupled = plan.partner === 'married' || (plan.partner === 'planned' && age >= plan.marriageAge);
     const selfDead = risk?.kind === 'selfDeath' && age >= risk.age;
@@ -470,24 +563,23 @@ export function simulateLifePlan(plan: LifePlan, options: SimulationOptions = {}
     // ---- 給料 ----
     const raisedSince = (fromIndex: number, startAge: number) =>
       Math.pow(raise, Math.max(0, Math.min(RAISE_UNTIL_AGE - startAge, index) - fromIndex));
-    const job = plan.events
-      .filter((e) => e.kind === 'job' && e.age <= age)
-      .sort((a, b) => a.age - b.age)
-      .pop();
-    const onBreak = plan.events.some((e) => e.kind === 'break' && age >= e.age && age < e.age + e.years);
-
-    let selfFull = 0;
-    if (age < plan.retireAge && !selfDead && !onBreak) {
-      const base =
-        job?.kind === 'job'
-          ? job.salary * raisedSince(Math.min(job.age - plan.age, RAISE_UNTIL_AGE - plan.age), plan.age)
-          : plan.salary * raisedSince(0, plan.age);
-      selfFull = base * (age >= RAISE_UNTIL_AGE ? plan.payFrom60Percent / 100 : 1);
-    }
-    const partnerFull =
-      hasPartner && partnerAge < plan.partnerRetireAge && !partnerDead
-        ? plan.partnerSalary * raisedSince(0, plan.partnerAge)
+    /** 転職や休みを入れた、その年の年収 */
+    const fullSalary = (who: Person) => {
+      const current = plan.events.filter((e) => 'who' in e && e.who === who && isActive(e, age));
+      if (current.some((e) => e.kind === 'break')) return 0;
+      const [startAge, salary] =
+        who === 'self' ? [plan.age, plan.salary] : [plan.partnerAge, plan.partnerSalary];
+      const job = current.sort((a, b) => a.age - b.age).pop();
+      return job?.kind === 'job'
+        ? job.salary * raisedSince(Math.min(job.age - plan.age, RAISE_UNTIL_AGE - startAge), startAge)
+        : salary * raisedSince(0, startAge);
+    };
+    const selfFull =
+      age < plan.retireAge && !selfDead
+        ? fullSalary('self') * (age >= RAISE_UNTIL_AGE ? plan.payFrom60Percent / 100 : 1)
         : 0;
+    const partnerFull =
+      hasPartner && partnerAge < plan.partnerRetireAge && !partnerDead ? fullSalary('partner') : 0;
     const partnerFullInsured = partnerFull >= DEPENDENT_SALARY_LIMIT;
 
     const childAges = plan.childAges.map((a) => a + index);
@@ -561,29 +653,40 @@ export function simulateLifePlan(plan: LifePlan, options: SimulationOptions = {}
     }
 
     // ---- 住まい ----
-    const loanCleared = selfDead && plan.loanInsured;
-    let housing: number;
-    let housingCredit = 0;
-    if (plan.home === 'rent' || (plan.home === 'planToBuy' && index < buyIndex)) {
+    const housingCredit: Record<Person, number> = { self: 0, partner: 0 };
+    let housing = plan.homeUpkeep * 12;
+    const since = plan.home === 'own' ? index : index - buyIndex;
+    if (plan.home === 'rent' || since < 0) {
       housing = plan.rent * 12;
-    } else if (plan.home === 'own') {
-      const paying = index < plan.loanYearsLeft && !loanCleared;
-      housing = (paying ? plan.loanPayment * 12 * toPresent : 0) + plan.homeUpkeep * 12;
-      if (index && index === plan.loanYearsLeft) events.push('住宅ローンが終わる');
     } else {
-      const since = index - buyIndex;
-      // 買う前に亡くなっていたら、ローンは残る
-      const paying = since < plan.loanYears && !(loanCleared && risk && risk.age > plan.buyAge);
-      housing = plan.homeUpkeep * 12 + (paying ? loan.yearlyPayment * toPresent : 0);
-      if (since === 0) {
+      if (plan.home === 'planToBuy' && since === 0) {
         housing += plan.downPayment + plan.housePrice * HOUSE_PURCHASE_COST_RATE;
         events.push('家を買う');
       }
-      if (paying && since < HOUSING_LOAN_CREDIT.years) {
+      // 買う前に亡くなっていたら、ローンは残る
+      const owned = plan.home === 'own' || (!!risk && risk.age > plan.buyAge);
+      const balances = { self: 0, partner: 0 };
+      const ended: Person[] = [];
+      for (const loan of loans) {
+        if (owned && ((selfDead && loan.clearedBy.self) || (partnerDead && loan.clearedBy.partner))) continue;
+        if (since && since === loan.years) ended.push(loan.owner);
+        if (since >= loan.years) continue;
+        housing += loan.yearlyPayment * toPresent;
         const balance = Math.max(0, loan.balanceAfter((since + 1) * 12));
-        housingCredit = Math.min(balance * HOUSING_LOAN_CREDIT.rate, plan.housingCreditCap) * toPresent;
+        balances.self += balance * loan.creditShare.self;
+        balances.partner += balance * loan.creditShare.partner;
       }
-      if (since === plan.loanYears) events.push('住宅ローンが終わる');
+      if (ended.length) {
+        const other = loans.length > 1 && ended.length === 1;
+        events.push(`${other ? (ended[0] === 'self' ? '自分の' : '配偶者の') : ''}住宅ローンが終わる`);
+      }
+      if (plan.home === 'planToBuy' && since < HOUSING_LOAN_CREDIT.years) {
+        // 上限は、1人ずつにかかる
+        const credit = (balance: number) =>
+          Math.min(balance * HOUSING_LOAN_CREDIT.rate, plan.housingCreditCap) * toPresent;
+        housingCredit.self = selfDead ? 0 : credit(balances.self);
+        housingCredit.partner = partnerAlive ? credit(balances.partner) : 0;
+      }
     }
 
     // ---- 税と社会保険 ----
@@ -631,7 +734,7 @@ export function simulateLifePlan(plan: LifePlan, options: SimulationOptions = {}
           insured && !selfDead
             ? insuranceDeduction(plan.lifePremium * 12, plan.medicalPremium * 12, dependentAges.length > 0, year)
             : undefined,
-        housingCredit: selfDead ? 0 : housingCredit,
+        housingCredit: housingCredit.self,
         otherSocial: selfOtherSocial,
       },
       rules,
@@ -644,6 +747,7 @@ export function simulateLifePlan(plan: LifePlan, options: SimulationOptions = {}
         pension: partnerPension,
         dependentAges: selfDead ? dependentAges : [],
         noSocialInsurance: !partnerFullInsured,
+        housingCredit: housingCredit.partner,
         otherSocial: partnerOtherSocial,
       },
       rules,
@@ -723,11 +827,14 @@ export function simulateLifePlan(plan: LifePlan, options: SimulationOptions = {}
     );
 
     for (const event of plan.events) {
-      const happens = event.repeatYears
-        ? age >= event.age && age < REPEAT_UNTIL_AGE && (age - event.age) % event.repeatYears === 0
-        : age === event.age;
-      if (!happens) continue;
-      events.push(event.label);
+      const last = event.kind === 'break' ? event.age + event.years - 1 : event.untilAge;
+      const name = 'who' in event && event.who === 'partner' ? `${event.label}（配偶者）` : event.label;
+      // 続くものは、始まる年だけを出来事とする
+      const lasts = last !== undefined && last > event.age && !event.repeatYears;
+      if (age === event.age) events.push(lasts ? `${name}（${last}歳まで）` : name);
+      else if (lasts && age > event.age && age <= last) ongoing.push(name);
+      else if (event.repeatYears && happensAt(event, age)) events.push(name);
+      if (!happensAt(event, age)) continue;
       if (event.kind === 'expense') large += event.amount;
       if (event.kind === 'income') lumpSum += event.amount;
     }
@@ -791,6 +898,7 @@ export function simulateLifePlan(plan: LifePlan, options: SimulationOptions = {}
       year,
       priceLevel: Math.pow(inflation, index),
       events,
+      ongoing,
       wages: (selfSalary ? selfTax.net : 0) + (partnerSalary ? partnerTax.net : 0),
       pension: (selfSalary ? 0 : selfNet) + (partnerSalary ? 0 : partnerNet),
       childAllowance: allowance,
@@ -814,6 +922,7 @@ export function simulateLifePlan(plan: LifePlan, options: SimulationOptions = {}
       total: deposit + cash + investment,
       deathPayout,
       grossPension: selfPension,
+      housingCredit: { self: selfTax.housingCredit, partner: partnerTax.housingCredit },
       self,
       partner,
     });
