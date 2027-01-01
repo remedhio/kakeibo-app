@@ -29,6 +29,7 @@ export default function TabLayout() {
         <Tabs.Screen name="edit" options={{ title: '記録を編集', href: null }} />
         <Tabs.Screen name="future" options={{ title: '将来の見通し', href: null }} />
         <Tabs.Screen name="invest" options={{ title: '資産運用', href: null }} />
+        <Tabs.Screen name="life" options={{ title: 'ライフプラン', href: null }} />
         <Tabs.Screen name="help" options={{ title: '使い方', href: null }} />
       </Tabs>
     </SimulationPlanProvider>

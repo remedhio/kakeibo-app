@@ -7,6 +7,7 @@ import {
   type ValuesOf,
 } from './fields';
 import { MAX_YEARS } from './investment';
+import { LIFE_FIELDS, type LifeConditions } from './lifeData';
 
 /**
  * 保存する条件の形の版。項目の意味や単位を変えたら上げ、readPlanData で前の版を直す。
@@ -55,6 +56,7 @@ export type PlanData = {
   shared: ValuesOf<typeof SHARED_FIELDS>;
   household: ValuesOf<typeof HOUSEHOLD_FIELDS>;
   investing: ValuesOf<typeof INVESTING_FIELDS>;
+  life: LifeConditions;
 };
 
 /** この画面より新しいアプリで保存された条件。上書きすると、知らない項目が消える */
@@ -75,6 +77,7 @@ export function readPlanData(value: unknown): PlanData {
     shared: readFields(SHARED_FIELDS, source.shared),
     household: readFields(HOUSEHOLD_FIELDS, source.household),
     investing: readFields(INVESTING_FIELDS, source.investing),
+    life: readFields(LIFE_FIELDS, source.life),
   };
 }
 

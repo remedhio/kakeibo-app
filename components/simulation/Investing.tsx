@@ -14,7 +14,7 @@ import {
 } from '@/lib/simulation/investment';
 import { Segments, YenRow } from './controls';
 import { InvestmentRow, ReturnRow } from './Household';
-import { ChartGrid, Columns, LegendBox, LegendRow, ResultHeading, cardStyle } from './parts';
+import { ChartGrid, Columns, LegendBox, LegendLine, LegendRow, ResultHeading, cardStyle } from './parts';
 import type { SimulationProps } from './SimulationScreen';
 import { Slider } from './Slider';
 
@@ -222,14 +222,6 @@ export function Investing({ plan, edit, averages, conditions }: SimulationProps)
         </>
       }
     />
-  );
-}
-
-function LegendLine({ color, dashed }: { color: string; dashed?: boolean }) {
-  return (
-    <Svg width={16} height={10} viewBox="0 0 16 10" aria-hidden>
-      <Path d="M0 5h16" stroke={color} strokeWidth={2.5} strokeDasharray={dashed ? '4 3' : undefined} />
-    </Svg>
   );
 }
 
