@@ -173,6 +173,7 @@ export default function AddEntryScreen() {
       categories={categories}
       initial={initial}
       allowRepeat
+      followToday
       submitLabel="保存"
       loading={createMutation.isPending}
       submitError={
