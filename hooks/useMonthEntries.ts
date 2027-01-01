@@ -19,6 +19,8 @@ export function useMonthEntries(month: Date) {
     entries: entries.data ?? [],
     categories: categories.data ?? [],
     isLoading: entries.isLoading || categories.isLoading,
+    /** 保存のあとなどに、取り直している間 */
+    isFetching: entries.isFetching || categories.isFetching,
     isError: entries.isError || categories.isError,
     retry: () => {
       if (entries.isError) entries.refetch();

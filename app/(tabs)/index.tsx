@@ -3,7 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { Breakdown } from '@/components/home/Breakdown';
 import { Calendar } from '@/components/home/Calendar';
-import { Totals } from '@/components/home/Totals';
+import { BudgetCard } from '@/components/home/BudgetCard';
+import { FutureLink, MoneyCard } from '@/components/home/Totals';
 import {
   AppText,
   EmptyState,
@@ -22,7 +23,7 @@ import { useFlash } from '@/hooks/useFlash';
 import { useMonthEntries } from '@/hooks/useMonthEntries';
 import { useSignOut } from '@/hooks/useSignOut';
 import { formatMonth, toMonthValue } from '@/lib/format';
-import { groupByParent, sumAmounts } from '@/lib/summary';
+import { categoryResolver, groupByParent, moneyTotals } from '@/lib/summary';
 
 const TITLE = 'ダッシュボード';
 
@@ -32,8 +33,7 @@ export default function DashboardScreen() {
   const flash = useFlash();
   const { entries, categories, isLoading, isError, retry } = useMonthEntries(month);
 
-  const income = sumAmounts(entries, 'income');
-  const expense = sumAmounts(entries, 'expense');
+  const totals = moneyTotals(entries, categoryResolver(categories));
   const expenseGroups = groupByParent(entries, categories, 'expense');
   const incomeGroups = groupByParent(entries, categories, 'income');
   const monthKey = toMonthValue(month);
@@ -51,7 +51,7 @@ export default function DashboardScreen() {
           <AppText variant="title" heading={1}>
             {TITLE}
           </AppText>
-          <AppText color="body">{formatMonth(month)}の収入と支出</AppText>
+          <AppText color="body">{formatMonth(month)}の予算、収入と支出</AppText>
         </View>
       ) : (
         stepper
@@ -62,20 +62,18 @@ export default function DashboardScreen() {
       {isError ? <ErrorState onRetry={retry} /> : null}
       {!isLoading && !isError ? (
         <View style={{ gap: wide ? 20 : spacing.sm }}>
-          <Totals
-            income={income}
-            expense={expense}
-            expenseGroups={expenseGroups}
-            incomeGroups={incomeGroups}
-            monthNumber={month.getMonth() + 1}
-          />
+          <View style={wide ? styles.cards : { gap: spacing.sm }}>
+            <BudgetCard month={month} expenseGroups={expenseGroups} />
+            <MoneyCard totals={totals} month={month} />
+          </View>
+          <FutureLink />
           {entries.length > 0 ? (
             <>
               <Calendar key={monthKey} month={month} entries={entries} categories={categories} />
               <Breakdown
                 key={`breakdown${monthKey}`}
                 month={month}
-                expense={expense}
+                spending={totals.spending}
                 expenseGroups={expenseGroups}
                 incomeGroups={incomeGroups}
               />
@@ -122,6 +120,7 @@ function HomeMenu() {
 }
 
 const styles = StyleSheet.create({
+  cards: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   menuButton: {
     width: layout.touchTarget,
     height: layout.touchTarget,

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import type { EntryRow, EntryType } from './api/types';
-import { groupByParent, netAmount, sumAmounts } from './summary';
+import { categoryResolver, groupByParent, moneyKind, moneyTotals, netAmount, sumAmounts } from './summary';
 
 const category = (id: string, name: string, parent_id: string | null, order = 0, type: EntryType = 'expense') => ({
   id, name, parent_id, order, type,
@@ -55,5 +55,29 @@ describe('groupByParent', () => {
 describe('netAmount', () => {
   it('subtracts expenses from income', () => {
     assert.equal(netAmount(entries), 300000 - 92800);
+  });
+});
+
+describe('moneyTotals', () => {
+  const withInvestment = [
+    ...categories,
+    category('inv', '投資', null, 3),
+    category('nisa', 'つみたて投資', 'inv'),
+  ];
+  const resolve = categoryResolver(withInvestment);
+  const rows = [...entries, entry('nisa', 30000)];
+
+  it('separates investment from spending, and keeps uncategorized entries as spending', () => {
+    assert.deepEqual(moneyTotals(rows, resolve), {
+      income: 300000,
+      spending: 92800,
+      investment: 30000,
+      rest: 300000 - 92800 - 30000,
+    });
+    assert.equal(moneyKind(entry(null, 1), resolve), 'spending');
+  });
+
+  it('leaves the same amount as before the split', () => {
+    assert.equal(moneyTotals(rows, resolve).rest, netAmount(rows));
   });
 });

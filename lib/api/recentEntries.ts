@@ -11,7 +11,7 @@ export async function fetchEntriesInPeriod(userId: string, start: string, end: s
   for (;;) {
     let query = supabase
       .from('entries')
-      .select('id, type, amount, happened_on, category_id, categories(name, parent_id)', { count: 'exact' })
+      .select('id, type, amount, happened_on, note, category_id, repeat_id, categories(name, parent_id)', { count: 'exact' })
       .eq('user_id', userId)
       .is('household_id', null)
       .gte('happened_on', start)

@@ -1,14 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useIsFocused } from '@react-navigation/native';
 import { EntryForm, EntryFormValues } from '@/components/EntryForm';
 import { ErrorState, LoadingState, Notice, Screen } from '@/components/ui';
+import { useBudgets } from '@/hooks/useBudgets';
 import { useCategories } from '@/hooks/useCategories';
+import { useMonthEntries } from '@/hooks/useMonthEntries';
+import { useRecentRecords } from '@/hooks/useRecentRecords';
+import { useToday } from '@/hooks/useToday';
 import { createFixedExpenseEntries, deleteEntry, deleteRepeatEntries, insertEntry } from '@/lib/api/entries';
 import { invalidateEntryData } from '@/lib/api/keys';
+import { budgetFor, budgetStatus } from '@/lib/budget';
 import { toSaveAttempt, type SaveAttempt } from '@/lib/entryForm';
 import { failureMessage } from '@/lib/errors';
-import { formatCurrency, formatMonthDay, generateMonthlyDates, toISODate } from '@/lib/format';
+import { formatCurrency, formatMonthDay, generateMonthlyDates, parseMonthValue, toISODate } from '@/lib/format';
+import { quickPicks } from '@/lib/quickPicks';
+import { groupByParent } from '@/lib/summary';
 import { useAuth } from '@/providers/AuthProvider';
 
 const TITLE = '記録を追加';
@@ -21,6 +28,26 @@ type SavedNotice = { message: string; undo?: Undo };
 
 /** 同じ日付で続けて保存した件数と合計。日付を変えるたびに key を変えて、0から数え直す */
 const NEW_SERIES = { key: 0, count: 0, total: 0 };
+
+/** 保存した記録のカテゴリの、今月の予算の残り。予算に関わらない記録と、取り直している間は null */
+function useBudgetLeft(today: string) {
+  const month = parseMonthValue(today.slice(0, 7));
+  const { data: budgets } = useBudgets();
+  const { entries, categories, isLoading, isError, isFetching } = useMonthEntries(month);
+  return ({ categoryId, selectedDate, isFixedExpense }: EntryFormValues): string | null => {
+    const budget = budgets && budgetFor(budgets, month);
+    if (!budget || isLoading || isError || isFetching || isFixedExpense) return null;
+    if (toISODate(selectedDate).slice(0, 7) !== today.slice(0, 7)) return null;
+    const parentId = categories.find((c) => c.id === categoryId)?.parent_id;
+    const name = categories.find((c) => c.id === parentId)?.name;
+    const { items } = budgetStatus(budget, groupByParent(entries, categories, 'expense'), month, today);
+    const item = items.find((i) => i.name === name);
+    if (!item) return null;
+    return item.left < 0
+      ? `${name}は予算を${formatCurrency(-item.left)}超えています`
+      : `${name}はあと${formatCurrency(item.left)}`;
+  };
+}
 
 export default function AddEntryScreen() {
   const { session, passwordUpdated, dismissPasswordUpdated } = useAuth();
@@ -45,6 +72,11 @@ export default function AddEntryScreen() {
 
   const userId = session?.user?.id;
   const { data: categories = [], isLoading, isError, refetch } = useCategories();
+
+  const today = useToday();
+  const recent = useRecentRecords().data;
+  const quick = useMemo(() => (recent ? quickPicks(recent, categories, today) : []), [recent, categories, today]);
+  const budgetLeft = useBudgetLeft(today);
 
   const restart = (values: Partial<EntryFormValues>) => {
     setInitial(values);
@@ -173,6 +205,7 @@ export default function AddEntryScreen() {
       categories={categories}
       initial={initial}
       allowRepeat
+      quickPicks={quick}
       followToday
       submitLabel="保存"
       loading={createMutation.isPending}
@@ -183,7 +216,7 @@ export default function AddEntryScreen() {
             ? failureMessage('取り消しに失敗しました', undoMutation.error)
             : null
       }
-      successMessage={notice?.message}
+      successMessage={notice && [notice.message, undo && budgetLeft(undo.values)].filter(Boolean).join('。')}
       onUndo={undo && (() => onUndo(undo))}
       undoLabel={undo && 'count' in undo.saved ? `${undo.saved.count}件を取り消す` : '取り消す'}
       undoing={undoMutation.isPending}

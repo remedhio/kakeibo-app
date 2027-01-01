@@ -4,32 +4,47 @@ import { router } from 'expo-router';
 import { AppText, CategoryTile, Group, GroupBody, Icon, Tap, rowDivider } from '@/components/ui';
 import { colors, layout, radius, spacing } from '@/constants/theme';
 import { useIsWide } from '@/hooks/useIsCompact';
-import type { EntryType } from '@/lib/api/types';
 import { formatCurrency, formatSigned, toMonthValue } from '@/lib/format';
-import type { ChildTotal, ParentTotal } from '@/lib/summary';
+import { groupKind, type ChildTotal, type MoneyKind, type ParentTotal } from '@/lib/summary';
 import { trendParams } from '@/lib/trend';
 import { ShareBar } from './Totals';
 
-type Props = { month: Date; expense: number; expenseGroups: ParentTotal[]; incomeGroups: ParentTotal[] };
+type Props = {
+  month: Date;
+  /** 投資を除く支出の合計 */
+  spending: number;
+  expenseGroups: ParentTotal[];
+  incomeGroups: ParentTotal[];
+};
 
-export function Breakdown({ month, expense, expenseGroups, incomeGroups }: Props) {
+const KINDS: { value: MoneyKind; label: string }[] = [
+  { value: 'spending', label: '支出' },
+  { value: 'investment', label: '投資' },
+  { value: 'income', label: '収入' },
+];
+
+export function Breakdown({ month, spending, expenseGroups, incomeGroups }: Props) {
   const wide = useIsWide();
-  const [type, setType] = useState<EntryType>('expense');
+  const [type, setType] = useState<MoneyKind>('spending');
+  const groupsOf = (kind: MoneyKind) => [...expenseGroups, ...incomeGroups].filter((g) => groupKind(g) === kind);
   const openEntries = () =>
     router.navigate({ pathname: '/(tabs)/entries', params: { month: toMonthValue(month) } });
   const openTrend = (id: string) => router.navigate({ pathname: '/(tabs)/trend', params: trendParams(id, month) });
-  const percent = (group: ParentTotal) =>
-    group.type === 'expense' ? `${Math.round((group.total / expense) * 100)}%` : null;
+  const percent = (group: ParentTotal) => {
+    const kind = groupKind(group);
+    if (kind === 'investment') return '支出に含みません';
+    return kind === 'spending' ? `${Math.round((group.total / spending) * 100)}%` : null;
+  };
 
   if (wide) {
-    const groups = type === 'expense' ? expenseGroups : incomeGroups;
+    const groups = groupsOf(type);
     return (
       <>
         <View style={styles.wideHeader}>
           <AppText variant="section" heading={2} style={{ marginRight: 12 }}>
             カテゴリ別内訳
           </AppText>
-          {([['expense', '支出'], ['income', '収入']] as const).map(([value, label]) => (
+          {KINDS.map(({ value, label }) => (
             <Tap
               key={value}
               label={`${label}の内訳`}
@@ -56,7 +71,7 @@ export function Breakdown({ month, expense, expenseGroups, incomeGroups }: Props
             </View>
           ))}
           {groups.length === 0 ? (
-            <AppText color="body">この月の{type === 'expense' ? '支出' : '収入'}はありません</AppText>
+            <AppText color="body">この月の{KINDS.find((k) => k.value === type)!.label}はありません</AppText>
           ) : null}
         </View>
       </>
@@ -74,8 +89,8 @@ export function Breakdown({ month, expense, expenseGroups, incomeGroups }: Props
           <Icon name="chevronRight" size={14} />
         </Tap>
       </View>
-      <ShareBar groups={expenseGroups} total={expense} />
-      {[...expenseGroups, ...incomeGroups].map((group) => (
+      <ShareBar groups={groupsOf('spending')} total={spending} />
+      {KINDS.flatMap(({ value }) => groupsOf(value)).map((group) => (
         <CollapsibleGroup
           key={`${group.type}${group.id}`}
           group={group}

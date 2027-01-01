@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { RepeatInfo } from '@/components/RepeatInfo';
 import {
   AppText,
   Button,
+  CategoryDot,
   Chip,
   DateField,
   Icon,
@@ -22,6 +23,7 @@ import { useToday } from '@/hooks/useToday';
 import { collapseCategoriesForDisplay } from '@/lib/categories';
 import { parseAmountInput, validateEntryForm } from '@/lib/entryForm';
 import { addMonths, formatCurrency, formatDay, formatMonth, generateMonthlyDates, sortParentCategories, toISODate } from '@/lib/format';
+import type { QuickPick } from '@/lib/quickPicks';
 import { byOrder } from '@/lib/summary';
 
 export type FormCategory = {
@@ -66,6 +68,8 @@ type Props = {
   onDateChange?: () => void;
   /** 何も入力していない間は、日付が変わったら「今日」も次の日に進める */
   followToday?: boolean;
+  /** 1回押すとカテゴリとメモが入る、よく使う組み合わせ。支出のときだけ出す */
+  quickPicks?: QuickPick[];
   /** 固定費を「毎月くり返す」で登録できるようにする */
   allowRepeat?: boolean;
   onSubmit: (values: EntryFormValues) => void;
@@ -100,6 +104,7 @@ export function EntryForm({
   series,
   onDateChange,
   followToday,
+  quickPicks = [],
   allowRepeat,
   onSubmit,
   onClose,
@@ -149,6 +154,16 @@ export function EntryForm({
     setStartDate(addMonths(selectedDate, 0));
     setEndDate(addMonths(selectedDate, REPEAT_MONTHS - 1));
     setRepeat(true);
+  };
+
+  const amountRef = useRef<TextInput>(null);
+  const pickQuick = (pick: QuickPick) => {
+    setCategoryIds({ ...categoryIds, [type]: pick.categoryId });
+    setParentIds({ ...parentIds, [type]: null });
+    setRepeat(false);
+    // 自分で書いたメモは消さない
+    if (!note.trim() || quickPicks.some((q) => q.note === note)) setNote(pick.note);
+    if (!amount) amountRef.current?.focus();
   };
 
   const values: EntryFormValues = {
@@ -237,6 +252,7 @@ export function EntryForm({
           ¥
         </AppText>
         <TextInput
+          ref={amountRef}
           aria-label="金額"
           aria-invalid={shownError?.field === 'amount'}
           value={formatAmountInput(amount)}
@@ -248,6 +264,40 @@ export function EntryForm({
           style={styles.amountInput}
         />
       </View>
+
+      {type === 'expense' && quickPicks.length > 0 ? (
+        <View style={{ gap: 2 }}>
+          <AppText variant="label" heading={2}>
+            よく使う
+          </AppText>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            style={styles.quick}
+            contentContainerStyle={styles.quickContent}>
+            {quickPicks.map((pick) => {
+              const selected = category?.id === resolve(pick.categoryId)?.id && note.trim() === pick.note;
+              return (
+                <Tap
+                  key={`${pick.categoryId}${pick.note}`}
+                  label={`よく使う ${pick.name} ${pick.note}`.trim()}
+                  selected={selected}
+                  onPress={() => pickQuick(pick)}
+                  style={[styles.quickPick, selected && styles.quickSelected]}>
+                  <CategoryDot name={pick.parentName} />
+                  <AppText variant="label">{pick.name}</AppText>
+                  {pick.note ? (
+                    <AppText variant="caption" color="body" numberOfLines={1} style={{ maxWidth: 120 }}>
+                      {pick.note}
+                    </AppText>
+                  ) : null}
+                </Tap>
+              );
+            })}
+          </ScrollView>
+        </View>
+      ) : null}
 
       {isFixedExpense ? (
         <View style={styles.row}>
@@ -418,6 +468,20 @@ const styles = StyleSheet.create({
     padding: 0,
     color: colors.ink,
   },
+  // 画面の端まで流して、続きがあることを見せる
+  quick: { flexGrow: 0, marginHorizontal: -layout.contentPadding },
+  quickContent: { paddingHorizontal: layout.contentPadding, gap: 6 },
+  quickPick: {
+    minHeight: layout.touchTarget,
+    paddingHorizontal: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.controlLine,
+    borderRadius: radius.control,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  quickSelected: { borderColor: colors.ink, backgroundColor: colors.selected },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   rowLabel: { width: 38 },
   categoryHeader: {
