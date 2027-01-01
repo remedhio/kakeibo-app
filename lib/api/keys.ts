@@ -5,6 +5,8 @@ export const queryKeys = {
   categoryTotals: (userId?: string) => ['categoryTotals', userId] as const,
   /** その月の全記録。ホームと収支で共有する */
   entries: (userId?: string, start?: string) => ['entries', userId, start] as const,
+  /** 直近12か月の全記録。試算の平均に使う */
+  recentEntries: (userId?: string, start?: string) => ['entries', userId, 'recent', start] as const,
   entry: (userId?: string, id?: string) => ['entry', userId, id] as const,
   categoryEntries: (userId?: string, categoryId?: string, start?: string) =>
     ['categoryEntries', userId, categoryId, start] as const,

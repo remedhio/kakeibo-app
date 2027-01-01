@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-const NON_TEXT_INPUTS = ['date', 'month', 'checkbox', 'radio', 'button', 'submit'];
+const NON_TEXT_INPUTS = ['date', 'month', 'range', 'checkbox', 'radio', 'button', 'submit'];
 
 function isTextInput(element: Element | null): boolean {
   if (element instanceof HTMLTextAreaElement) return true;

@@ -19,8 +19,8 @@ const ITEMS: Item[] = [
 const ADD: Item = { route: 'add', label: '追加', icon: 'plus' };
 const HELP: Item = { route: 'help', label: '使い方', icon: 'help' };
 
-/** 収支から開く画面では、収支を選択中にする */
-const OWNER: Record<string, string> = { trend: 'entries', edit: 'entries' };
+/** ほかの画面から開く画面では、開いた元を選択中にする */
+const OWNER: Record<string, string> = { trend: 'entries', edit: 'entries', future: 'index', invest: 'index' };
 
 /** スマホでは下のタブ、PC版では左のメニュー */
 export function AppTabBar({ state, navigation }: BottomTabBarProps) {

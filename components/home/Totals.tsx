@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { AppText, Icon, categoryLook } from '@/components/ui';
+import { router } from 'expo-router';
+import { AppText, Icon, Tap, categoryLook } from '@/components/ui';
 import type { IconName } from '@/components/ui/Icon';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useIsWide } from '@/hooks/useIsCompact';
@@ -25,26 +26,30 @@ export function Totals({ income, expense, expenseGroups, incomeGroups, monthNumb
 
   if (wide) {
     return (
-      <View style={[styles.row, styles.rowWide]}>
-        {balance}
-        <Card icon="cart" iconColor={colors.expenseIcon} label="支出" amount={expense} large wide>
-          <AppText color="body">{monthTotal}</AppText>
-          <View style={styles.bottom}>
-            <ShareBar groups={expenseGroups} total={expense} legend />
-          </View>
-        </Card>
-        <Card icon="wallet" iconColor={colors.income} label="収入" amount={income} large wide>
-          <AppText color="body">{monthTotal}</AppText>
-          <View style={styles.bottom}>
-            <Lines items={incomeTop} />
-          </View>
-        </Card>
-      </View>
+      <>
+        <View style={[styles.row, styles.rowWide]}>
+          {balance}
+          <Card icon="cart" iconColor={colors.expenseIcon} label="支出" amount={expense} large wide>
+            <AppText color="body">{monthTotal}</AppText>
+            <View style={styles.bottom}>
+              <ShareBar groups={expenseGroups} total={expense} legend />
+            </View>
+          </Card>
+          <Card icon="wallet" iconColor={colors.income} label="収入" amount={income} large wide>
+            <AppText color="body">{monthTotal}</AppText>
+            <View style={styles.bottom}>
+              <Lines items={incomeTop} />
+            </View>
+          </Card>
+        </View>
+        <FutureLink />
+      </>
     );
   }
   return (
     <>
       {balance}
+      <FutureLink />
       <View style={styles.row}>
         <Card icon="cart" iconColor={colors.expenseIcon} label="支出" amount={expense}>
           <Lines items={topTwo(expenseGroups)} />
@@ -54,6 +59,23 @@ export function Totals({ income, expense, expenseGroups, incomeGroups, monthNumb
         </Card>
       </View>
     </>
+  );
+}
+
+function FutureLink() {
+  return (
+    <Tap label="将来の見通し" onPress={() => router.navigate('/(tabs)/future')} style={styles.future}>
+      <Icon name="trend" size={18} color={colors.body} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <AppText variant="body" style={{ fontWeight: '500' }}>
+          将来の見通し
+        </AppText>
+        <AppText variant="caption" color="body">
+          このまま続けたときの資産の目安
+        </AppText>
+      </View>
+      <Icon name="chevronRight" size={14} color={colors.muted} />
+    </Tap>
   );
 }
 
@@ -170,6 +192,18 @@ const styles = StyleSheet.create({
   cardLarge: { paddingHorizontal: 20, paddingBottom: 20 },
   cardShare: { flex: 1, minWidth: 0 },
   cardWide: { flexGrow: 1, flexShrink: 1, flexBasis: 260, minHeight: 182, paddingBottom: 16 },
+  future: {
+    minHeight: 56,
+    paddingVertical: spacing.xs,
+    paddingLeft: 20,
+    paddingRight: 16,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.card,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
   label: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   bottom: { marginTop: 'auto', paddingTop: spacing.xs },
   line: { flexDirection: 'row', justifyContent: 'space-between', gap: 4 },
