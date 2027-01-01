@@ -5,6 +5,7 @@ import { AppText } from '@/components/ui';
 import { colors, radius, spacing } from '@/constants/theme';
 import { firstShortage, livingCostMargin, type LifePlan, type LifeYear } from '@/lib/simulation/lifePlan';
 import type { MoneyProps } from './Life';
+import { LifeLoan } from './LifeLoan';
 import { ChartPlot, MoneyToggle, PLOT, lifeScale, signedMan, valueIn } from './lifeParts';
 import { AmountRow, LegendBox, cardStyle } from './parts';
 import { Slider } from './Slider';
@@ -90,6 +91,11 @@ export function LifeOutlook({ plan, years, money, onMoney }: Props) {
             {selected}歳（{current.year}年）
           </AppText>
           {current.events.length ? <AppText variant="label">{current.events.join('、')}</AppText> : null}
+          {current.ongoing.length ? (
+            <AppText variant="caption" color="body">
+              続いていること: {current.ongoing.join('、')}
+            </AppText>
+          ) : null}
           <View style={styles.assets}>
             {ASSETS.map(({ key, label, color }) => (
               <View key={key} style={{ flex: 1, minWidth: 0 }}>
@@ -111,7 +117,7 @@ export function LifeOutlook({ plan, years, money, onMoney }: Props) {
                 ['育休などの給付', current.childcare],
                 ['出産一時金', current.birthGrant],
                 ['児童手当', current.childAllowance],
-                ['退職金など', current.lumpSum],
+                ['そのほかの収入', current.lumpSum],
               ])}
             </View>
             <View style={styles.flow}>
@@ -121,7 +127,7 @@ export function LifeOutlook({ plan, years, money, onMoney }: Props) {
                 ['住まい', current.housing],
                 ['教育', current.education],
                 ['保険料', current.insurance],
-                ['大きな出費', current.large],
+                ['特別な支出', current.large],
               ])}
             </View>
           </View>
@@ -148,6 +154,7 @@ export function LifeOutlook({ plan, years, money, onMoney }: Props) {
         </View>
       </View>
       <MoneyToggle money={money} onMoney={onMoney} />
+      <LifeLoan plan={plan} years={years} />
     </>
   );
 }

@@ -101,6 +101,36 @@ export const YenRow = (props: Pick<NumberRowProps, 'label' | 'note' | 'value' | 
   <NumberRow {...props} prefix="¥" digits={MAX_YEN_DIGITS} />
 );
 
+type TextRowProps = {
+  label: string;
+  value: string;
+  placeholder: string;
+  maxLength: number;
+  onChange: (value: string) => void;
+};
+
+/** 名前などの文字を入れる行 */
+export function TextRow({ label, value, placeholder, maxLength, onChange }: TextRowProps) {
+  return (
+    <View style={styles.pick}>
+      <AppText variant="body" style={{ marginBottom: 6 }}>
+        {label}
+      </AppText>
+      <View style={[styles.field, { width: '100%' }]}>
+        <TextInput
+          aria-label={label}
+          placeholder={placeholder}
+          placeholderTextColor={colors.muted}
+          maxLength={maxLength}
+          value={value}
+          onChangeText={onChange}
+          style={[styles.fieldText, styles.input, { textAlign: 'left' }]}
+        />
+      </View>
+    </View>
+  );
+}
+
 type StepperRowProps = {
   label: string;
   note?: string;
@@ -160,19 +190,21 @@ type SegmentsProps<T> = {
   onChange: (value: T) => void;
   /** 枠で囲む */
   framed?: boolean;
+  /** 2つずつ折り返す */
+  twoColumns?: boolean;
 };
 
 /** 横に並べて1つだけ選ぶボタン */
-export function Segments<T extends string | number>({ label, options, value, onChange, framed }: SegmentsProps<T>) {
+export function Segments<T extends string | number>({ label, options, value, onChange, framed, twoColumns }: SegmentsProps<T>) {
   return (
-    <View role="group" aria-label={label} style={[styles.segments, framed && styles.segmentsFramed]}>
+    <View role="group" aria-label={label} style={[styles.segments, framed && styles.segmentsFramed, twoColumns && { flexWrap: 'wrap' }]}>
       {options.map((option) => (
         <Tap
           key={option.value}
           label={option.label}
           selected={option.value === value}
           onPress={() => onChange(option.value)}
-          style={[styles.segment, option.value === value && { backgroundColor: colors.selected }]}>
+          style={[styles.segment, twoColumns && { flexBasis: '45%' }, option.value === value && { backgroundColor: colors.selected }]}>
           <AppText variant="label" numberOfLines={1}>
             {option.label}
           </AppText>

@@ -17,9 +17,9 @@ export const SAMPLE_RULES: Rules = {
 const person = (key: string) => (key === 'me' ? 'self' : 'partner');
 
 function toEvent({ k, l, at, v = 0, n = 0, every }: SampleEvent): LifeEvent {
-  const base = { label: l, age: at, repeatYears: every };
-  if (k === 'job') return { ...base, kind: 'job', salary: v };
-  if (k === 'rest') return { ...base, kind: 'break', years: n };
+  const base = { label: l, age: at, untilAge: undefined, repeatYears: every };
+  if (k === 'job') return { ...base, kind: 'job', who: 'self', salary: v };
+  if (k === 'rest') return { ...base, kind: 'break', who: 'self', years: n };
   return { ...base, kind: k === 'in' ? 'income' : 'expense', amount: v };
 }
 
@@ -67,6 +67,14 @@ export function toLifePlan(s: SampleInput): LifePlan {
     housingCreditCap: s.creditMax,
     homeUpkeep: s.keep,
     loanInsured: s.danshin === 'y',
+    loanType: 'single',
+    loanInsuredTogether: false,
+    loanSelfSharePercent: 50,
+    partnerLoanAmount: Math.max(0, s.price - s.down) / 2,
+    partnerLoanYears: s.loanYears,
+    partnerLoanRatePercent: s.loanRate,
+    partnerLoanPayment: 0,
+    partnerLoanYearsLeft: 0,
     schooling: s.course === 'p' ? 'public' : s.course === 'h' ? 'privateFromHigh' : 'privateFromJunior',
     university: s.univ === 'k' ? 'national' : s.univ === 's' ? 'private' : 'none',
     studentAllowance: s.send,
