@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it, mock } from 'node:test';
 
-import { createFixedExpenseEntries, insertEntry, sumAmountsByCategory } from './entries';
+import { createFixedExpenseEntries, fetchCategoryAmountTotals, insertEntry, sumAmountsByCategory } from './entries';
 
 describe('sumAmountsByCategory', () => {
   it('aggregates amounts per category_id', () => {
@@ -32,7 +32,7 @@ describe('sumAmountsByCategory', () => {
   });
 });
 
-type Reply = { status: number; body?: unknown } | Error;
+type Reply = { status: number; body?: unknown; headers?: Record<string, string> } | Error;
 
 /** 通信だけを差し替える。返事は順に使い、足りなければ失敗させる */
 function stubFetch(...replies: Reply[]) {
@@ -43,12 +43,44 @@ function stubFetch(...replies: Reply[]) {
     const reply = replies.shift();
     assert.ok(reply, `unexpected request: ${call}`);
     if (reply instanceof Error) throw reply;
-    return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), { status: reply.status });
+    return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), {
+      status: reply.status,
+      headers: reply.headers,
+    });
   });
   return requests;
 }
 
 afterEach(() => mock.restoreAll());
+
+describe('fetchCategoryAmountTotals', () => {
+  const row = (id: string, amount: number, category_id: string | null = 'food') => ({ id, amount, category_id, type: 'expense' });
+
+  it('keeps fetching when the server returns only part of the rows', async () => {
+    const requests = stubFetch(
+      { status: 206, body: [row('1', 100), row('2', 200)], headers: { 'content-range': '0-1/3' } },
+      { status: 200, body: [row('3', 50, null)], headers: { 'content-range': '0-0/1' } }
+    );
+    const { byCategory, uncategorized } = await fetchCategoryAmountTotals('user-1');
+    assert.equal(byCategory.get('food'), 300);
+    assert.deepEqual(uncategorized, { income: 0, expense: 50 });
+    assert.equal(requests.length, 2);
+  });
+
+  it('asks only once when everything fits', async () => {
+    const requests = stubFetch({ status: 200, body: [row('1', 100)], headers: { 'content-range': '0-0/1' } });
+    await fetchCategoryAmountTotals('user-1');
+    assert.equal(requests.length, 1);
+  });
+
+  it('fails instead of showing a partial total', async () => {
+    stubFetch(
+      { status: 206, body: [row('1', 100)], headers: { 'content-range': '0-0/2' } },
+      { status: 403, body: { code: '42501', message: 'denied' } }
+    );
+    await assert.rejects(fetchCategoryAmountTotals('user-1'), { code: '42501' });
+  });
+});
 
 describe('insertEntry', () => {
   it('sends the given id', async () => {
