@@ -43,5 +43,12 @@ require "unique child index" 'categories_unique_child_personal'
 require "fixed expense rpc" 'function public\.create_fixed_expense_entries'
 require "fixed expense repeat id" 'p_repeat_id uuid default null'
 require "repeat update rpc" 'function public\.update_repeat_entries'
+require "simulation_plans table" 'create table if not exists public\.simulation_plans'
+for policy in select insert update delete; do
+  require "simulation_plans_${policy}_own policy" "create policy simulation_plans_${policy}_own"
+done
+require "simulation_plans RLS" 'alter table public\.simulation_plans enable row level security'
+require "simulation_plans anon revoke" 'revoke all on table public\.simulation_plans from anon'
+require "simulation_plans revision trigger" 'create trigger simulation_plans_set_revision'
 
 echo "Schema validation passed."
