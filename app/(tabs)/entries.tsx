@@ -153,7 +153,7 @@ export default function EntriesScreen() {
       {isLoading ? <LoadingState /> : null}
       {isError ? <ErrorState onRetry={retry} /> : null}
       {ready && visible.length === 0 ? (
-        <EmptyState title="この条件の記録はありません" message="追加タブから記録を作成できます。" />
+        <EmptyState title="この条件の記録はありません" />
       ) : null}
     </>
   );

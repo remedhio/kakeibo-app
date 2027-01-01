@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
 import { AppText, Group, GroupBody, Icon, Tap, categoryLook, rowDivider } from '@/components/ui';
 import { colors, radius, spacing } from '@/constants/theme';
 import { useIsWide } from '@/hooks/useIsCompact';
@@ -128,19 +129,26 @@ function DayDetail({ day, rows, categories }: { day: string; rows: EntryRow[]; c
       <GroupBody>
         {rows.map((entry, index) => {
           const { category, parent } = resolve(entry);
+          const name = category?.name ?? UNCATEGORIZED;
+          const amount = formatSigned(entry.type === 'income' ? entry.amount : -entry.amount);
           return (
-            <View key={entry.id} style={[styles.entry, rowDivider(index)]}>
+            <Tap
+              key={entry.id}
+              label={`${name} ${amount} を編集`}
+              onPress={() => router.navigate({ pathname: '/(tabs)/edit', params: { id: entry.id } })}
+              style={[styles.entry, rowDivider(index)]}>
               <Icon name={categoryLook(parent?.name).icon} size={18} color={colors.muted} />
               <AppText variant="body" numberOfLines={1} style={{ flexShrink: 1 }}>
-                {category?.name ?? UNCATEGORIZED}
+                {name}
               </AppText>
               <AppText variant="caption" color="muted" numberOfLines={2} style={{ flex: 1, minWidth: 0 }}>
                 {entry.note}
               </AppText>
               <AppText variant="item" color={entry.type} style={{ flexShrink: 0 }}>
-                {formatSigned(entry.type === 'income' ? entry.amount : -entry.amount)}
+                {amount}
               </AppText>
-            </View>
+              <Icon name="chevronRight" size={14} color={colors.muted} />
+            </Tap>
           );
         })}
       </GroupBody>
