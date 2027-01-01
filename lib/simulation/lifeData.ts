@@ -8,7 +8,7 @@ import {
   textField,
   type ValuesOf,
 } from './fields';
-import type { LifeEvent, LifePlan } from './lifePlan';
+import { REPEAT_UNTIL_AGE, type LifeEvent, type LifePlan } from './lifePlan';
 
 // ライフプランの、保存する条件。金額の単位は万円。
 // 本人の年齢、年収、資産、毎月の支出は空欄（null）から始め、計算では0とみなす。
@@ -18,6 +18,7 @@ export const AGE_RANGE = { min: 18, max: 80 } as const;
 /** 入力できる額の上限（万円） */
 export const MAX_MAN = 99_999;
 const MAX_EVENTS = 30;
+export const MAX_EVENT_NAME = 30;
 export const MAX_CHILDREN = 3;
 
 const man = <T extends number | null>(initial: T) => numberField(initial, 0, MAX_MAN);
@@ -25,16 +26,23 @@ const age = (initial: number) => integerField(initial, 0, 120);
 const percent = (initial: number, min: number, max: number) => numberField(initial, min, max);
 
 /**
- * 画面で足すライフイベント。amount は、出ていくお金、入ってくるお金、転職なら新しい年収
+ * 画面で足すライフイベント。amount は、出ていくお金、入ってくるお金、年収が変わるなら新しい年収。
+ * 起き方は、untilAge と repeatYears で決まる。どちらもなければ1回だけ（年収は、そのままずっと）
  */
 const EVENT_FIELDS = {
   id: textField(64),
   kind: choiceField('expense', ['expense', 'income', 'job', 'break']),
-  label: textField(30),
+  label: textField(MAX_EVENT_NAME),
+  /** 年収が変わる人、休む人 */
+  who: choiceField('self', ['self', 'partner']),
   age: age(0),
+  /** 最後の年齢 */
+  untilAge: integerField(null, 0, 120),
   amount: man(0),
+  /** 毎年続くとき、amount が月の額 */
+  monthly: choiceField(false, [true, false]),
   /** 休む年数 */
-  years: integerField(1, 1, 10),
+  years: integerField(1, 1, 60),
   /** くり返す間隔。くり返さなければ null */
   repeatYears: integerField(null, 2, 30),
 };
@@ -44,7 +52,8 @@ export type SavedEvent = ValuesOf<typeof EVENT_FIELDS> & { id: string; label: st
 function readEvent(value: unknown): SavedEvent | null {
   if (!isRecord(value)) return null;
   const event = readFields(EVENT_FIELDS, value);
-  return event.id && event.label && event.age ? { ...event, id: event.id, label: event.label } : null;
+  // 名前を消した途中でも保存されるので、名前がないだけなら残す
+  return event.id && event.age ? { ...event, id: event.id, label: event.label ?? '' } : null;
 }
 
 export const LIFE_FIELDS = {
@@ -104,6 +113,15 @@ export const LIFE_FIELDS = {
   housingCreditCap: man(14),
   homeUpkeep: man(2.5),
   loanInsured: choiceField(true, [true, false]),
+  loanType: choiceField('single', ['single', 'pair', 'jointDebt', 'jointGuarantee']),
+  loanInsuredTogether: choiceField(false, [true, false]),
+  loanSelfSharePercent: percent(50, 0, 100),
+  // ペアローンの配偶者の分。null なら、額は半分、期間と金利は自分と同じ
+  partnerLoanAmount: man(null),
+  partnerLoanYears: integerField(null, 10, 40),
+  partnerLoanRatePercent: numberField(null, 0, 6),
+  partnerLoanPayment: man(null),
+  partnerLoanYearsLeft: integerField(0, 0, 40),
 
   // 教育
   schooling: choiceField('public', ['public', 'privateFromHigh', 'privateFromJunior']),
@@ -138,6 +156,9 @@ export type LifeConditions = ValuesOf<typeof LIFE_FIELDS>;
 
 type EventPreset = Pick<SavedEvent, 'kind' | 'label'> & Partial<Pick<SavedEvent, 'amount' | 'years' | 'repeatYears'>>;
 
+/** 名前も金額も、自分で決めるイベント */
+export const CUSTOM_EVENT: EventPreset = { kind: 'expense', label: '' };
+
 /** 足せるライフイベント。金額は仮の数字 */
 export const EVENT_PRESETS: EventPreset[] = [
   { kind: 'expense', label: '結婚式や旅行', amount: 300 },
@@ -150,7 +171,6 @@ export const EVENT_PRESETS: EventPreset[] = [
   { kind: 'break', label: '仕事を休む', years: 1 },
   { kind: 'income', label: '相続や贈与', amount: 500 },
   { kind: 'income', label: '保険の満期', amount: 200 },
-  { kind: 'expense', label: 'そのほかの出費', amount: 100 },
 ];
 
 export const canAddEvent = (events: SavedEvent[]) => events.length < MAX_EVENTS;
@@ -160,7 +180,10 @@ export function newEvent(preset: EventPreset, id: string, life: LifeConditions):
   return {
     id,
     age: Math.min(life.endAge, (life.age ?? 30) + 5),
+    who: 'self',
+    untilAge: null,
     amount: 0,
+    monthly: false,
     years: 1,
     repeatYears: null,
     ...preset,
@@ -168,6 +191,57 @@ export function newEvent(preset: EventPreset, id: string, life: LifeConditions):
 }
 
 export const childAges = (life: LifeConditions) => [life.child1, life.child2, life.child3].slice(0, life.children);
+
+/** 配偶者がいなければ、1人で借りる */
+export const loanTypeOf = (life: LifeConditions) => (life.partner === 'none' ? 'single' : life.loanType);
+
+/** ペアローンで、配偶者が借りる額。決めていなければ半分 */
+export const partnerLoanOf = (life: LifeConditions) => {
+  const total = Math.max(0, life.housePrice - life.downPayment);
+  return Math.min(total, life.partnerLoanAmount ?? total / 2);
+};
+
+/** イベントの起き方 */
+export type EventTiming = 'once' | 'span' | 'repeat';
+
+export const timingOf = (event: SavedEvent): EventTiming =>
+  event.kind === 'break' ? 'span' : event.repeatYears ? 'repeat' : event.untilAge !== null ? 'span' : 'once';
+
+/** 最後の年齢 */
+export const lastAge = (event: SavedEvent) =>
+  event.kind === 'break'
+    ? event.age + event.years - 1
+    : Math.max(event.age, event.untilAge ?? (event.repeatYears ? REPEAT_UNTIL_AGE : event.age));
+
+/** 始まる年齢を変える。続く年数は変えない */
+export const moveEvent = (event: SavedEvent, age: number, endAge: number): Partial<SavedEvent> => ({
+  age,
+  untilAge: event.untilAge === null ? null : Math.min(Math.max(age, endAge), lastAge(event) + age - event.age),
+});
+
+export const setLastAge = (event: SavedEvent, last: number): Partial<SavedEvent> =>
+  event.kind === 'break' ? { years: last - event.age + 1 } : { untilAge: last };
+
+/** 起き方を変える。続くものは、まず5年間とする */
+export function setTiming(event: SavedEvent, timing: EventTiming, endAge: number): Partial<SavedEvent> {
+  if (timing === 'once') return { untilAge: null, repeatYears: null, monthly: false };
+  if (timing === 'repeat') return { untilAge: null, repeatYears: event.repeatYears ?? 10, monthly: false };
+  return { untilAge: Math.max(event.age, Math.min(endAge, event.age + 4)), repeatYears: null };
+}
+
+/** 種類を変える。年収に変えるときは、出費などの額を年収にしないよう、今の年収から始める */
+export function setKind(event: SavedEvent, kind: SavedEvent['kind'], life: LifeConditions): Partial<SavedEvent> {
+  if (kind === event.kind) return {};
+  const isMoney = (k: SavedEvent['kind']) => k === 'expense' || k === 'income';
+  if (isMoney(kind) && isMoney(event.kind)) return { kind };
+  return {
+    kind,
+    amount: kind === 'job' ? (life.salary ?? 0) : 0,
+    untilAge: null,
+    repeatYears: null,
+    monthly: false,
+  };
+}
 
 /** 計算に足りない項目。これがあるうちは、結果を出さない */
 export function requiredItems(life: LifeConditions): string[] {
@@ -197,6 +271,7 @@ export function blankItems(life: LifeConditions, shared: SharedAssets): string[]
     ['家賃', life.rent, life.home !== 'own'],
     ['ローンの返済', life.loanPayment, life.home === 'own'],
     ['ローンの返済の残り', life.loanYearsLeft || null, life.home === 'own' && !!life.loanPayment],
+    ['配偶者のローンの返済', life.partnerLoanPayment, life.home === 'own' && loanTypeOf(life) === 'pair'],
     ['今の預金', shared.deposit],
     ['今の現金', shared.cash],
     ['今の投資額', shared.investment],
@@ -212,12 +287,23 @@ export function blankItems(life: LifeConditions, shared: SharedAssets): string[]
 /** どちらかが亡くなった後の生活費の仮定。今に対する率 */
 export const LIVING_AFTER_DEATH_PERCENT = 75;
 
-const toEvent = ({ kind, label, age, amount, years, repeatYears }: SavedEvent): LifeEvent => {
-  const base = { label, age, repeatYears: repeatYears ?? undefined };
-  if (kind === 'job') return { ...base, kind, salary: amount };
-  if (kind === 'break') return { ...base, kind, years };
-  return { ...base, kind, amount };
-};
+export const UNNAMED_EVENT = '名前のないイベント';
+
+function toEvent(event: SavedEvent): LifeEvent {
+  const { kind, who, age, amount } = event;
+  const base = { label: event.label || UNNAMED_EVENT, age };
+  if (kind === 'break') return { ...base, kind, who, years: event.years };
+  const timing = timingOf(event);
+  const untilAge = timing === 'span' || event.untilAge !== null ? lastAge(event) : undefined;
+  if (kind === 'job') return { ...base, kind, who, untilAge, salary: amount };
+  return {
+    ...base,
+    kind,
+    untilAge,
+    repeatYears: event.repeatYears ?? undefined,
+    amount: timing === 'span' && event.monthly ? amount * 12 : amount,
+  };
+}
 
 /**
  * 保存した条件を、計算に使う形にする。必要な項目がなければ null
@@ -242,6 +328,11 @@ export function toLifePlan(life: LifeConditions, shared: SharedAssets, monthlyIn
     livingCost: life.livingCost ?? 0,
     rent: life.rent ?? 0,
     loanPayment: life.loanPayment ?? 0,
+    loanType: loanTypeOf(life),
+    partnerLoanAmount: partnerLoanOf(life),
+    partnerLoanYears: life.partnerLoanYears ?? life.loanYears,
+    partnerLoanRatePercent: life.partnerLoanRatePercent ?? life.loanRatePercent,
+    partnerLoanPayment: life.partnerLoanPayment ?? 0,
     pensionAmount: life.pensionAmount ?? 0,
     lifePremium: life.lifePremium ?? 0,
     medicalPremium: life.medicalPremium ?? 0,
@@ -253,6 +344,6 @@ export function toLifePlan(life: LifeConditions, shared: SharedAssets, monthlyIn
     investment: inMan(shared.investment),
     monthlyInvestment: inMan(monthlyInvestment),
     returnPercent: shared.returnPercent,
-    events: events.map(toEvent),
+    events: events.filter((e) => e.who === 'self' || rest.partner !== 'none').map(toEvent),
   };
 }

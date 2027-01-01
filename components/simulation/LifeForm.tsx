@@ -5,16 +5,30 @@ import { colors, layout, radius, spacing } from '@/constants/theme';
 import { formatCount, formatMan } from '@/lib/simulation/display';
 import {
   AGE_RANGE,
+  CUSTOM_EVENT,
   EVENT_PRESETS,
   MAX_CHILDREN,
+  MAX_EVENT_NAME,
+  UNNAMED_EVENT,
   canAddEvent,
   childAges,
+  lastAge,
+  loanTypeOf,
+  moveEvent,
   newEvent,
+  partnerLoanOf,
+  setKind,
+  setLastAge,
+  setTiming,
+  timingOf,
+  type EventTiming,
   type LifeConditions,
   type SavedEvent,
 } from '@/lib/simulation/lifeData';
+import type { LoanType } from '@/lib/simulation/lifePlan';
 import { createUuid } from '@/lib/uuid';
-import { NumberRow, PickRow, StepperRow } from './controls';
+import { NumberRow, PickRow, StepperRow, TextRow } from './controls';
+import { LOAN_TYPE_LABELS } from './LifeLoan';
 import type { SimulationProps } from './SimulationScreen';
 
 type Props = Pick<SimulationProps, 'plan' | 'edit' | 'averages'> & {
@@ -52,7 +66,14 @@ export function LifeForm({ plan, edit, averages, show, pension }: Props) {
   const [open, setOpen] = useState<GroupId | null>(
     life.age === null ? 'family' : life.salary === null ? 'work' : null,
   );
+  /** 中身を開いているライフイベント */
+  const [openEvent, setOpenEvent] = useState<string | null>(null);
   const put = (patch: Partial<LifeConditions>) => edit('life', patch);
+  const addEvent = (preset: typeof CUSTOM_EVENT) => {
+    const event = newEvent(preset, createUuid(), life);
+    put({ events: [...life.events, event] });
+    setOpenEvent(event.id);
+  };
 
   const amount = (key: Key<number | null>, label: string, unit = '万円', note?: string) => (
     <NumberRow
@@ -124,6 +145,7 @@ export function LifeForm({ plan, edit, averages, show, pension }: Props) {
 
   const coupled = life.partner !== 'none';
   const age = life.age ?? AGE_RANGE.min;
+  const loanType = loanTypeOf(life);
   const ages = childAges(life);
   const childStep = (key: 'child1' | 'child2' | 'child3', i: number) =>
     step(
@@ -143,6 +165,56 @@ export function LifeForm({ plan, edit, averages, show, pension }: Props) {
       : `月${formatAmount((life.lifePremium ?? 0) + (life.medicalPremium ?? 0))}万円`;
   const leaveNote = (who: 'self' | 'partner') =>
     life.birthParent === who ? '産休が終わってから' : '子どもが生まれてから';
+
+  /** 配偶者がいるときだけ、借り方を選ぶ */
+  const loanTypePick = () =>
+    coupled ? (
+      <PickRow
+        twoColumns
+        label="ローンの借り方"
+        note={LOAN_TYPE_NOTES[loanType]}
+        options={LOAN_TYPE_OPTIONS}
+        value={loanType}
+        onChange={(value) => put({ loanType: value })}
+      />
+    ) : null;
+  const insurancePick = () => {
+    const options = {
+      single: [{ value: 'own', label: 'なくなる' }],
+      jointGuarantee: [{ value: 'own', label: 'なくなる' }],
+      pair: [
+        { value: 'own', label: 'その人の分' },
+        { value: 'together', label: '2人の分' },
+      ],
+      jointDebt: [
+        { value: 'own', label: '自分だけ' },
+        { value: 'together', label: '2人とも' },
+      ],
+    }[loanType];
+    const two = options.length > 1;
+    return (
+      <PickRow
+        label={
+          {
+            single: '自分が亡くなったらローンは',
+            jointGuarantee: '自分が亡くなったらローンは',
+            pair: '亡くなったときになくなるローン',
+            jointDebt: '団体信用生命保険に入る人',
+          }[loanType]
+        }
+        note={
+          two
+            ? '団体信用生命保険の入り方で変わります。2人の分を保障する保険では、金利が上がることがあります'
+            : '団体信用生命保険に入っていれば、なくなります'
+        }
+        options={[...options, { value: 'none', label: two ? 'なし' : '残る' }]}
+        value={!life.loanInsured ? 'none' : two && life.loanInsuredTogether ? 'together' : 'own'}
+        onChange={(value) =>
+          put({ loanInsured: value !== 'none', ...(two && value !== 'none' ? { loanInsuredTogether: value === 'together' } : {}) })
+        }
+      />
+    );
+  };
 
   const groups: Group[] = [
     {
@@ -170,7 +242,7 @@ export function LifeForm({ plan, edit, averages, show, pension }: Props) {
           {pick('partner', '配偶者', [
             { value: 'none', label: 'いない' },
             { value: 'married', label: 'いる' },
-            { value: 'planned', label: 'これから結婚' },
+            { value: 'planned', label: '結婚予定' },
           ])}
           {coupled ? (
             <NumberRow
@@ -291,45 +363,99 @@ export function LifeForm({ plan, edit, averages, show, pension }: Props) {
       summary: {
         rent: `賃貸 ${man(life.rent, '月')}`,
         own: `持ち家 ローン ${man(life.loanPayment, '月')}`,
-        planToBuy: `${Math.max(age, life.buyAge)}歳で${man(life.housePrice)}の家を買う`,
+        planToBuy: `${Math.max(age, life.buyAge)}歳で${man(life.housePrice)}の家を買う、${LOAN_TYPE_LABELS[loanType]}`,
       }[life.home],
       rows: () => (
         <>
           {pick('home', '住まい方', [
             { value: 'rent', label: '賃貸' },
             { value: 'own', label: '持ち家' },
-            { value: 'planToBuy', label: 'これから買う' },
+            { value: 'planToBuy', label: '購入予定' },
           ])}
           {life.home === 'own' ? (
             <>
-              {amount('loanPayment', 'ローンの返済', '万円/月', 'なければ0')}
-              {step('loanYearsLeft', '返済の残り', '年', [0, 40])}
+              {loanTypePick()}
+              {amount('loanPayment', loanType === 'pair' ? '自分のローンの返済' : 'ローンの返済', '万円/月', 'なければ0')}
+              {step('loanYearsLeft', loanType === 'pair' ? '自分の返済の残り' : '返済の残り', '年', [0, 40])}
+              {loanType === 'pair' ? (
+                <>
+                  {amount('partnerLoanPayment', '配偶者のローンの返済', '万円/月', 'なければ0')}
+                  {step('partnerLoanYearsLeft', '配偶者の返済の残り', '年', [0, 40])}
+                </>
+              ) : null}
             </>
           ) : (
             amount('rent', '家賃', '万円/月', life.home === 'planToBuy' ? '家を買うまで' : 'ずっと続く計算')
           )}
-          {life.home !== 'rent' ? (
-            <PickRow
-              label="自分が亡くなったらローンは"
-              note="団体信用生命保険に入っていれば、なくなります"
-              options={[
-                { value: 'cleared', label: 'なくなる' },
-                { value: 'left', label: '残る' },
-              ]}
-              value={life.loanInsured ? 'cleared' : 'left'}
-              onChange={(value) => put({ loanInsured: value === 'cleared' })}
-            />
-          ) : null}
           {life.home === 'planToBuy' ? (
             <>
               {step('buyAge', '買う年齢', '歳', [age, 80])}
               {amount('housePrice', '家の値段', '万円', `別に諸費用7%を足します。${ASSUMED}`)}
               {amount('downPayment', '頭金', '万円', ASSUMED)}
-              {step('loanYears', '返済期間', '年', [10, 40])}
-              {step('loanRatePercent', 'ローンの金利', '%', [0, 6, 0.1], `ずっと同じとして計算。${ASSUMED}`)}
-              {amount('housingCreditCap', '住宅ローン控除の上限', '万円/年', '家の種類で変わります。13年間')}
+              {loanTypePick()}
+              {loanType === 'pair' ? (
+                <NumberRow
+                  label="配偶者が借りる額"
+                  note={`残りの${formatAmount(Math.max(0, life.housePrice - life.downPayment) - partnerLoanOf(life))}万円は自分`}
+                  unit="万円"
+                  digits={5}
+                  decimals={2}
+                  value={partnerLoanOf(life)}
+                  onChange={(value) => put({ partnerLoanAmount: value })}
+                />
+              ) : null}
+              {loanType === 'jointDebt'
+                ? step(
+                    'loanSelfSharePercent',
+                    '自分が負担する割合',
+                    '%',
+                    [0, 100, 5],
+                    `配偶者は${100 - life.loanSelfSharePercent}%。控除もこの割合で分けます`,
+                  )
+                : null}
+              {step('loanYears', loanType === 'pair' ? '自分の返済期間' : '返済期間', '年', [10, 40])}
+              {step(
+                'loanRatePercent',
+                loanType === 'pair' ? '自分のローンの金利' : 'ローンの金利',
+                '%',
+                [0, 6, 0.1],
+                `ずっと同じとして計算。${ASSUMED}`,
+              )}
+              {loanType === 'pair' ? (
+                <>
+                  <StepperRow
+                    label="配偶者の返済期間"
+                    unit="年"
+                    min={10}
+                    max={40}
+                    step={1}
+                    verbs={VERBS}
+                    value={life.partnerLoanYears ?? life.loanYears}
+                    onChange={(partnerLoanYears) => put({ partnerLoanYears })}
+                  />
+                  <StepperRow
+                    label="配偶者のローンの金利"
+                    unit="%"
+                    min={0}
+                    max={6}
+                    step={0.1}
+                    verbs={VERBS}
+                    value={life.partnerLoanRatePercent ?? life.loanRatePercent}
+                    onChange={(partnerLoanRatePercent) => put({ partnerLoanRatePercent })}
+                  />
+                </>
+              ) : null}
+              {amount(
+                'housingCreditCap',
+                '住宅ローン控除の上限',
+                '万円/年',
+                loanType === 'pair' || loanType === 'jointDebt'
+                  ? '1人あたり。家の種類で変わります。13年間'
+                  : '家の種類で変わります。13年間',
+              )}
             </>
           ) : null}
+          {life.home !== 'rent' ? insurancePick() : null}
           {life.home !== 'rent'
             ? amount('homeUpkeep', '税金と修理など', '万円/月', `固定資産税、管理費、修繕。${ASSUMED}`)
             : null}
@@ -448,15 +574,16 @@ export function LifeForm({ plan, edit, averages, show, pension }: Props) {
     {
       id: 'events',
       title: 'ライフイベント',
-      summary: life.events.map((e) => `${e.age}歳 ${e.label}`).join('、') || 'まだありません',
+      summary: life.events.map((e) => `${e.age}歳 ${e.label || UNNAMED_EVENT}`).join('、') || 'まだありません',
       rows: () => (
         <>
           {life.events.map((event) => (
             <EventRows
               key={event.id}
               event={event}
-              minAge={Math.min(age, event.age)}
-              maxAge={life.endAge}
+              life={life}
+              open={openEvent === event.id}
+              onToggle={() => setOpenEvent(openEvent === event.id ? null : event.id)}
               onChange={(patch) =>
                 put({ events: life.events.map((e) => (e.id === event.id ? { ...e, ...patch } : e)) })
               }
@@ -467,11 +594,17 @@ export function LifeForm({ plan, edit, averages, show, pension }: Props) {
             <AppText variant="body">ライフイベントを足す</AppText>
             {canAddEvent(life.events) ? (
               <View style={styles.chips}>
+                <Tap
+                  label="ライフイベントを自分で作る"
+                  onPress={() => addEvent(CUSTOM_EVENT)}
+                  style={[styles.chip, { backgroundColor: colors.selected }]}>
+                  <AppText variant="label">＋ 自分で作る</AppText>
+                </Tap>
                 {EVENT_PRESETS.map((preset) => (
                   <Tap
                     key={preset.label}
                     label={`${preset.label}を足す`}
-                    onPress={() => put({ events: [...life.events, newEvent(preset, createUuid(), life)] })}
+                    onPress={() => addEvent(preset)}
                     style={styles.chip}>
                     <AppText variant="label">＋ {preset.label}</AppText>
                   </Tap>
@@ -528,6 +661,7 @@ const NULLABLE = new Set<keyof LifeConditions>([
   'livingCost',
   'rent',
   'loanPayment',
+  'partnerLoanPayment',
   'pensionAmount',
   'lifePremium',
   'medicalPremium',
@@ -535,77 +669,180 @@ const NULLABLE = new Set<keyof LifeConditions>([
   'partnerDeathBenefit',
 ]);
 
+const VERBS: [string, string] = ['減らす', '増やす'];
+
+const LOAN_TYPE_OPTIONS = (Object.keys(LOAN_TYPE_LABELS) as LoanType[]).map((value) => ({
+  value,
+  label: LOAN_TYPE_LABELS[value],
+}));
+const LOAN_TYPE_NOTES: Record<LoanType, string> = {
+  single: '自分だけで1本を借ります。控除も保険も自分だけです',
+  pair: '自分と配偶者が1本ずつ借り、お互いの保証人になります。控除はそれぞれ受けられます',
+  jointDebt: '1本のローンを2人で返します。控除はそれぞれ受けられます。扱う銀行は限られます',
+  jointGuarantee: '2人の年収で審査を受け、借りるのは自分だけです。控除も保険も自分だけです',
+};
+
 type EventRowsProps = {
   event: SavedEvent;
-  minAge: number;
-  maxAge: number;
+  life: LifeConditions;
+  open: boolean;
+  onToggle: () => void;
   onChange: (patch: Partial<SavedEvent>) => void;
   onRemove: () => void;
 };
 
-const AMOUNT_LABELS = { expense: '出ていくお金', income: '入ってくるお金', job: '新しい年収' } as const;
-const VERBS: [string, string] = ['減らす', '増やす'];
+const KINDS: { value: SavedEvent['kind']; label: string }[] = [
+  { value: 'expense', label: '出費' },
+  { value: 'income', label: '収入' },
+  { value: 'job', label: '年収' },
+  { value: 'break', label: '休み' },
+];
+const KIND_NOTES: Record<SavedEvent['kind'], string> = {
+  expense: 'お金が出ていくこと',
+  income: 'お金が入ってくること。税金を引いた後の額で入れます',
+  job: '転職や働き方を変えて、年収が変わること',
+  break: '仕事を休み、その間の給料が0円になること',
+};
+const TIMINGS: { value: EventTiming; label: string }[] = [
+  { value: 'once', label: '1回だけ' },
+  { value: 'span', label: '毎年続く' },
+  { value: 'repeat', label: '何年かごと' },
+];
+const JOB_TIMINGS: typeof TIMINGS = [
+  { value: 'once', label: 'その後ずっと' },
+  { value: 'span', label: '期間だけ' },
+];
 
-function EventRows({ event, minAge, maxAge, onChange, onRemove }: EventRowsProps) {
+/** 「40歳から45歳まで、月2万円」のように、1行にまとめる */
+function describeEvent(event: SavedEvent): string {
+  const timing = timingOf(event);
+  const ages = {
+    once: event.kind === 'job' ? `${event.age}歳から` : `${event.age}歳`,
+    span: `${event.age}歳から${lastAge(event)}歳まで`,
+    repeat: `${event.age}歳から${event.repeatYears}年ごと、${lastAge(event)}歳まで`,
+  }[timing];
+  const unit = timing !== 'span' ? '' : event.monthly ? '月' : '年';
+  const amount = {
+    expense: `${unit}${formatAmount(event.amount)}万円の出費`,
+    income: `${unit}${formatAmount(event.amount)}万円の収入`,
+    job: `年収${formatAmount(event.amount)}万円`,
+    break: '仕事を休む',
+  }[event.kind];
+  return `${ages}、${amount}`;
+}
+
+function EventRows({ event, life, open, onToggle, onChange, onRemove }: EventRowsProps) {
+  const name = event.label || UNNAMED_EVENT;
+  const summary = describeEvent(event);
+  const timing = timingOf(event);
+  const works = event.kind === 'job' || event.kind === 'break';
+  const ageRow = (label: string, value: number, min: number, change: (age: number) => void) => (
+    <NumberRow
+      key={label}
+      label={label}
+      unit="歳"
+      digits={3}
+      range={{ min: Math.min(min, value), max: Math.max(life.endAge, value) }}
+      value={value}
+      onChange={(next) => next !== null && change(next)}
+    />
+  );
+
   return (
-    <>
-      <View style={styles.eventHead}>
-        <AppText variant="item" style={{ flexShrink: 1 }}>
-          {event.label}
-        </AppText>
-        <Tap label={`${event.label}を消す`} onPress={onRemove} style={styles.remove}>
-          <AppText variant="label" color="danger">
-            消す
+    <View>
+      <Tap label={`${name} ${summary}`} expanded={open} onPress={onToggle} style={styles.event}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <AppText variant="item">{name}</AppText>
+          <AppText color="body" style={{ fontSize: 13, lineHeight: 20 }}>
+            {summary}
           </AppText>
-        </Tap>
-      </View>
-      <StepperRow
-        label={event.repeatYears ? '最初の年齢' : '年齢'}
-        unit="歳"
-        min={minAge}
-        max={maxAge}
-        step={1}
-        verbs={VERBS}
-        value={event.age}
-        onChange={(age) => onChange({ age })}
-      />
-      {event.kind === 'break' ? (
-        <StepperRow
-          label="休む期間"
-          note="収入を0円として計算"
-          unit="年"
-          min={1}
-          max={10}
-          step={1}
-          verbs={VERBS}
-          value={event.years}
-          onChange={(years) => onChange({ years })}
-        />
-      ) : (
-        <NumberRow
-          label={AMOUNT_LABELS[event.kind]}
-          note="はじめは仮の数字"
-          unit="万円"
-          digits={5}
-          decimals={2}
-          value={event.amount}
-          onChange={(value) => onChange({ amount: value ?? 0 })}
-        />
-      )}
-      {event.repeatYears ? (
-        <StepperRow
-          label="買い替えの間隔"
-          note="75歳まで"
-          unit="年"
-          min={2}
-          max={30}
-          step={1}
-          verbs={VERBS}
-          value={event.repeatYears}
-          onChange={(repeatYears) => onChange({ repeatYears })}
-        />
+        </View>
+        <Icon name={open ? 'chevronUp' : 'chevronDown'} size={18} color={colors.muted} />
+      </Tap>
+      {open ? (
+        <>
+          <TextRow
+            label="名前"
+            placeholder="例: 留学、習い事、親への仕送り"
+            maxLength={MAX_EVENT_NAME}
+            value={event.label}
+            onChange={(label) => onChange({ label })}
+          />
+          <PickRow
+            label="種類"
+            note={KIND_NOTES[event.kind]}
+            options={KINDS}
+            value={event.kind}
+            onChange={(kind) => onChange(setKind(event, kind, life))}
+          />
+          {works && life.partner !== 'none' ? (
+            <PickRow
+              label="だれの仕事か"
+              options={[
+                { value: 'self', label: '自分' },
+                { value: 'partner', label: '配偶者' },
+              ]}
+              value={event.who}
+              onChange={(who) => onChange({ who })}
+            />
+          ) : null}
+          {event.kind !== 'break' ? (
+            <PickRow
+              label={works ? 'いつまで続くか' : '起き方'}
+              note={works && timing === 'span' ? '期間が終わると、前の年収に戻ります' : undefined}
+              options={works ? JOB_TIMINGS : TIMINGS}
+              value={timing}
+              onChange={(next) => onChange(setTiming(event, next, life.endAge))}
+            />
+          ) : null}
+          {ageRow(timing === 'once' && !works ? '何歳のとき' : '何歳から', event.age, life.age ?? AGE_RANGE.min, (age) =>
+            onChange(moveEvent(event, age, life.endAge)),
+          )}
+          {timing !== 'once'
+            ? ageRow('何歳まで', lastAge(event), event.age, (last) => onChange(setLastAge(event, last)))
+            : null}
+          {timing === 'repeat' ? (
+            <StepperRow
+              label="間隔"
+              unit="年"
+              min={2}
+              max={30}
+              step={1}
+              verbs={VERBS}
+              value={event.repeatYears ?? 2}
+              onChange={(repeatYears) => onChange({ repeatYears })}
+            />
+          ) : null}
+          {timing === 'span' && !works ? (
+            <PickRow
+              label="金額の入れ方"
+              options={[
+                { value: 'year', label: '1年の額' },
+                { value: 'month', label: '1か月の額' },
+              ]}
+              value={event.monthly ? 'month' : 'year'}
+              onChange={(value) => onChange({ monthly: value === 'month' })}
+            />
+          ) : null}
+          {event.kind !== 'break' ? (
+            <NumberRow
+              label={event.kind === 'job' ? '新しい年収' : timing === 'repeat' ? '1回の金額' : '金額'}
+              note="今の物価での額"
+              unit={timing !== 'span' || works ? '万円' : event.monthly ? '万円/月' : '万円/年'}
+              digits={5}
+              decimals={2}
+              value={event.amount}
+              onChange={(value) => onChange({ amount: value ?? 0 })}
+            />
+          ) : null}
+          <Tap label={`${name}を消す`} onPress={onRemove} style={styles.remove}>
+            <AppText variant="label" color="danger">
+              このイベントを消す
+            </AppText>
+          </Tap>
+        </>
       ) : null}
-    </>
+    </View>
   );
 }
 
@@ -631,14 +868,20 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     justifyContent: 'center',
   },
-  eventHead: {
-    paddingTop: 10,
+  event: {
+    minHeight: 60,
+    paddingVertical: spacing.xs,
     borderTopWidth: 1,
     borderTopColor: colors.line,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.xs,
+    gap: 10,
   },
-  remove: { minHeight: layout.touchTarget, paddingHorizontal: 10, justifyContent: 'center' },
+  remove: {
+    minHeight: layout.touchTarget,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });
